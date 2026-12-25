@@ -7,7 +7,6 @@ const Footer = () => {
     <footer className="bg-base-200 border-t border-base-300 pt-20 pb-10 transition-colors duration-300">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
-          
           {/* Brand Info */}
           <div className="flex flex-col gap-6">
             <Link to="/" className="flex items-center gap-3">
@@ -21,15 +20,14 @@ const Footer = () => {
             <p className="text-base-content/85 text-sm leading-relaxed max-w-xs">
               Curating unique, healthy plants to bring natural refinement and tranquil energy to your modern living spaces.
             </p>
-            {/* Social Icons */}
             <div className="flex items-center gap-4 mt-2">
-              <a href="#" className="p-2.5 rounded-xl bg-base-300 hover:bg-primary hover:text-white transition-all duration-300 text-base-content/85" aria-label="Instagram">
+              <a href="https://instagram.com" target="_blank" rel="noreferrer" className="p-2.5 rounded-xl bg-base-300 hover:bg-primary hover:text-white transition-all duration-300 text-base-content/85" aria-label="Instagram">
                 <Instagram className="h-5 w-5" />
               </a>
-              <a href="#" className="p-2.5 rounded-xl bg-base-300 hover:bg-primary hover:text-white transition-all duration-300 text-base-content/85" aria-label="Facebook">
+              <a href="https://facebook.com" target="_blank" rel="noreferrer" className="p-2.5 rounded-xl bg-base-300 hover:bg-primary hover:text-white transition-all duration-300 text-base-content/85" aria-label="Facebook">
                 <Facebook className="h-5 w-5" />
               </a>
-              <a href="#" className="p-2.5 rounded-xl bg-base-300 hover:bg-primary hover:text-white transition-all duration-300 text-base-content/85" aria-label="Twitter">
+              <a href="https://twitter.com" target="_blank" rel="noreferrer" className="p-2.5 rounded-xl bg-base-300 hover:bg-primary hover:text-white transition-all duration-300 text-base-content/85" aria-label="Twitter">
                 <Twitter className="h-5 w-5" />
               </a>
             </div>
@@ -67,22 +65,22 @@ const Footer = () => {
             <p className="font-bold text-lg text-primary tracking-wide font-heading">Categories</p>
             <ul className="space-y-3.5">
               <li>
-                <Link to="/category" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
+                <Link to="/category?category=Indoor" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
                   Indoor Plants
                 </Link>
               </li>
               <li>
-                <Link to="/category" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
+                <Link to="/category?category=Outdoor" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
                   Outdoor Plants
                 </Link>
               </li>
               <li>
-                <Link to="/category" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
+                <Link to="/category?category=Herbs+%26+Vegetables" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
                   Herbs & Veggies
                 </Link>
               </li>
               <li>
-                <Link to="/category" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
+                <Link to="/category?category=Flowers" className="text-base-content/85 hover:text-primary text-sm transition-colors duration-200">
                   Flowering Beauties
                 </Link>
               </li>
@@ -96,20 +94,23 @@ const Footer = () => {
               <li className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-accent mt-0.5 flex-shrink-0" />
                 <span className="text-base-content/85 text-sm leading-relaxed">
-                  1427 Willowfen Court, Cedarridge, OR 97405, United States
+                  123, ABC Street, Green City, State, 123456, India
                 </span>
               </li>
               <li className="flex items-center gap-3">
                 <Phone className="h-5 w-5 text-accent flex-shrink-0" />
-                <span className="text-base-content/85 text-sm">(+91) 74651 46654</span>
+                <a href="tel:+917465146654" className="text-base-content/85 hover:text-primary text-sm transition-colors">
+                  (+91) 74651 46654
+                </a>
               </li>
               <li className="flex items-center gap-3">
                 <Mail className="h-5 w-5 text-accent flex-shrink-0" />
-                <span className="text-base-content/85 text-sm">support@greenthumb.com</span>
+                <a href="mailto:support@greenthumb.com" className="text-base-content/85 hover:text-primary text-sm transition-colors">
+                  support@greenthumb.com
+                </a>
               </li>
             </ul>
           </div>
-
         </div>
 
         {/* Footer Base bar */}
@@ -118,11 +119,14 @@ const Footer = () => {
             &copy; {new Date().getFullYear()} GreenThumb Nursery. Crafted for modern sanctuaries.
           </p>
           <div className="flex items-center gap-6">
-            <Link to="/privacy" className="text-base-content/60 hover:text-primary text-sm transition-colors duration-200">Privacy Policy</Link>
-            <Link to="/terms" className="text-base-content/60 hover:text-primary text-sm transition-colors duration-200">Terms of Service</Link>
+            <Link to="/privacy" className="text-base-content/60 hover:text-primary text-sm transition-colors duration-200">
+              Privacy Policy
+            </Link>
+            <Link to="/terms" className="text-base-content/60 hover:text-primary text-sm transition-colors duration-200">
+              Terms of Service
+            </Link>
           </div>
         </div>
-
       </div>
     </footer>
   );

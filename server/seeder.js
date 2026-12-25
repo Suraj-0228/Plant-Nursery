@@ -6,7 +6,7 @@ const Plant = require('./models/Plant');
 
 // Connect to DB
 const dbURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/plant-nursery';
-mongoose.connect(dbURI, { useNewUrlParser: true, useUnifiedTopology: true });
+mongoose.connect(dbURI);
 
 // Read JSON files
 const users = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/users.json'), 'utf-8'));

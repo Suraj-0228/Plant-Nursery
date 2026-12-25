@@ -1,5 +1,5 @@
 import React, { useEffect, lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ModalProvider } from './context/ModalContext';
@@ -29,6 +29,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsConditions = lazy(() => import('./pages/TermsConditions'));
 const FAQ = lazy(() => import('./pages/FAQ'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
@@ -36,6 +37,8 @@ const ManagePlants = lazy(() => import('./pages/admin/ManagePlants'));
 const ManageUsers = lazy(() => import('./pages/admin/ManageUsers'));
 const ManageOrders = lazy(() => import('./pages/admin/ManageOrders'));
 const ManageTax = lazy(() => import('./pages/admin/ManageTax'));
+const ManageCoupons = lazy(() => import('./pages/admin/ManageCoupons'));
+const ManageSupport = lazy(() => import('./pages/admin/ManageSupport'));
 
 const PageLoader = () => (
   <div className="flex flex-col items-center justify-center min-h-[60vh] w-full py-12 space-y-4">
@@ -47,7 +50,7 @@ const PageLoader = () => (
     </div>
     <div className="space-y-1 text-center animate-pulse">
       <p className="font-heading font-extrabold text-sm text-base-content/85 tracking-wider uppercase">Loading Greenhouse</p>
-      <p className="text-xs text-base-content/55">Cultivating your specimen profiles...</p>
+      <p className="text-xs text-base-content/55">Preparing your plants...</p>
     </div>
   </div>
 );
@@ -55,28 +58,32 @@ const PageLoader = () => (
 const AppContent = () => {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
+  const isAuthRoute = location.pathname === '/login' || location.pathname === '/register';
+  const hideLayoutChrome = isAdminRoute || isAuthRoute;
 
   useEffect(() => {
     const routeTitles = {
       '/': 'Home — GreenThumb Nursery',
-      '/category': 'Shop Category — GreenThumb Nursery',
+      '/category': 'Shop Plants — GreenThumb Nursery',
       '/guide': 'Care Guide — GreenThumb Nursery',
       '/about': 'About Us — GreenThumb Nursery',
       '/contact': 'Contact Us — GreenThumb Nursery',
       '/login': 'Sign In — GreenThumb Nursery',
       '/register': 'Register — GreenThumb Nursery',
-      '/cart': 'Shopping Cart — GreenThumb Nursery',
+      '/cart': 'Shopping Bag — GreenThumb Nursery',
       '/account': 'My Profile — GreenThumb Nursery',
       '/wishlist': 'My Wishlist — GreenThumb Nursery',
-      '/checkout': 'Checkout Details — GreenThumb Nursery',
+      '/checkout': 'Checkout — GreenThumb Nursery',
       '/orders': 'My Orders — GreenThumb Nursery',
-      '/payment': 'Payment Verification — GreenThumb Nursery',
+      '/payment': 'Payment — GreenThumb Nursery',
       '/settings': 'Account Settings — GreenThumb Nursery',
       '/admin/dashboard': 'Admin Dashboard — GreenThumb Control',
       '/admin/plants': 'Manage Plants — GreenThumb Control',
       '/admin/users': 'Manage Users — GreenThumb Control',
       '/admin/orders': 'Manage Orders — GreenThumb Control',
       '/admin/tax': 'GST Settings — GreenThumb Control',
+      '/admin/coupons': 'Promo Coupons — GreenThumb Control',
+      '/admin/support': 'Support Inbox — GreenThumb Control',
       '/privacy': 'Privacy Policy — GreenThumb Nursery',
       '/terms': 'Terms & Conditions — GreenThumb Nursery',
       '/faq': 'FAQ & Support — GreenThumb Nursery',
@@ -84,24 +91,25 @@ const AppContent = () => {
 
     const path = location.pathname;
     let title = 'GreenThumb Nursery — Premium Plant Boutique';
-    
+
     if (routeTitles[path]) {
       title = routeTitles[path];
     } else if (path.startsWith('/plant/')) {
-      title = 'Specimen Details — GreenThumb Nursery';
+      title = 'Plant Details — GreenThumb Nursery';
     }
-    
+
     document.title = title;
   }, [location]);
 
   return (
     <div className="flex flex-col min-h-screen">
-      {!isAdminRoute && <Navbar />}
+      {!hideLayoutChrome && <Navbar />}
       <main className="flex-grow">
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/category" element={<Category />} />
+            <Route path="/plant/:id" element={<PlantDetail />} />
             <Route path="/guide" element={<Guide />} />
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
@@ -111,35 +119,40 @@ const AppContent = () => {
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsConditions />} />
             <Route path="/faq" element={<FAQ />} />
-            
+
             {/* Private Routes */}
-            <Route path='/' element={<PrivateRoute/>}>
+            <Route element={<PrivateRoute />}>
               <Route path="/account" element={<Account />} />
               <Route path="/wishlist" element={<Wishlist />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/orders" element={<Orders />} />
               <Route path="/payment" element={<Payment />} />
               <Route path="/settings" element={<Settings />} />
-              <Route path="/plant/:id" element={<PlantDetail />} />
             </Route>
 
             {/* Admin Routes */}
             <Route path="/admin" element={<AdminRoute />}>
               <Route element={<AdminLayout />}>
+                <Route index element={<Navigate to="dashboard" replace />} />
                 <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="plants" element={<ManagePlants />} />
                 <Route path="users" element={<ManageUsers />} />
                 <Route path="orders" element={<ManageOrders />} />
                 <Route path="tax" element={<ManageTax />} />
+                <Route path="coupons" element={<ManageCoupons />} />
+                <Route path="support" element={<ManageSupport />} />
               </Route>
             </Route>
+
+            {/* 404 Catch-all */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </main>
-      {!isAdminRoute && <Footer />}
+      {!hideLayoutChrome && <Footer />}
     </div>
   );
-}
+};
 
 function App() {
   return (

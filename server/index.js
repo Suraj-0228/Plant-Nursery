@@ -1,6 +1,19 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
+
+// Load .env if present (Node 20.6+)
+try {
+  if (typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(path.join(__dirname, '.env'));
+  }
+} catch {
+  // .env is optional in local development
+}
+
+const { getJwtSecret } = require('./utils/token');
+getJwtSecret(); // Fail fast in production if JWT_SECRET is missing/weak
 
 const authRoutes = require('./routes/auth');
 const plantRoutes = require('./routes/plants');
@@ -8,27 +21,26 @@ const wishlistRoutes = require('./routes/wishlist');
 const orderRoutes = require('./routes/orders');
 const userRoutes = require('./routes/users');
 const taxRoutes = require('./routes/tax');
+const supportRoutes = require('./routes/support');
+const couponRoutes = require('./routes/coupons');
 
 const app = express();
 const port = process.env.PORT || 5000;
 
-// Middleware
+// Security headers & core middleware
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 app.use(cors());
 app.use(express.json());
 
-// A simple middleware to simulate req.user for protected routes
-// In a real app, this would be a proper JWT authentication middleware
-app.use((req, res, next) => {
-  // To test, you can manually set a user ID here
-  // req.user = { id: 'some_user_id_from_your_db' }; 
-  next();
-});
-
 // Database Connection
 const dbURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/plant-nursery';
-mongoose.connect(dbURI, { useNewUrlParser: true, useUnifiedTopology: true })
+mongoose.connect(dbURI)
   .then(() => console.log('MongoDB Connected!'))
-  .catch(err => console.log(err));
+  .catch((err) => console.error('MongoDB connection error:', err));
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -37,9 +49,17 @@ app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tax', taxRoutes);
+app.use('/api/support', supportRoutes);
+app.use('/api/coupons', couponRoutes);
 
 app.get('/', (req, res) => {
   res.send('Plant Nursery Server is Running!');
+});
+
+// Global error fallback
+app.use((err, req, res, _next) => {
+  console.error('Unhandled error:', err);
+  res.status(err.status || 500).json({ message: err.message || 'Internal Server Error' });
 });
 
 app.listen(port, () => {

@@ -1,24 +1,35 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
+const { isSelfOrAdmin } = require('../middleware/authMiddleware');
 
 // @desc    Update user profile
 // @route   PUT /api/users/:id
 // @access  Private
 const updateUserProfile = async (req, res) => {
-  const user = await User.findById(req.params.id);
+  try {
+    if (!isSelfOrAdmin(req, req.params.id)) {
+      return res.status(403).json({ message: 'Not authorized to update this profile' });
+    }
 
-  if (user) {
-    user.fullname = req.body.fullName !== undefined ? req.body.fullName : user.fullname;
-    user.email = req.body.email !== undefined ? req.body.email : user.email;
-    user.phone = req.body.phone !== undefined ? req.body.phone : user.phone;
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const nextFullname = req.body.fullName !== undefined ? req.body.fullName : req.body.fullname;
+    if (nextFullname !== undefined) user.fullname = nextFullname.trim();
+    if (req.body.email !== undefined) user.email = req.body.email.trim().toLowerCase();
+    if (req.body.phone !== undefined) user.phone = req.body.phone;
+
     if (req.body.address) {
-        user.address = {
-            street: req.body.address.street !== undefined ? req.body.address.street : user.address.street,
-            city: req.body.address.city !== undefined ? req.body.address.city : user.address.city,
-            state: req.body.address.state !== undefined ? req.body.address.state : user.address.state,
-            zip: req.body.address.zip !== undefined ? req.body.address.zip : user.address.zip,
-            country: req.body.address.country !== undefined ? req.body.address.country : user.address.country,
-        };
+      const existingAddr = user.address || {};
+      user.address = {
+        street: req.body.address.street !== undefined ? req.body.address.street : existingAddr.street,
+        city: req.body.address.city !== undefined ? req.body.address.city : existingAddr.city,
+        state: req.body.address.state !== undefined ? req.body.address.state : existingAddr.state,
+        zip: req.body.address.zip !== undefined ? req.body.address.zip : existingAddr.zip,
+        country: req.body.address.country !== undefined ? req.body.address.country : existingAddr.country,
+      };
     }
 
     const updatedUser = await user.save();
@@ -29,12 +40,12 @@ const updateUserProfile = async (req, res) => {
       email: updatedUser.email,
       username: updatedUser.username,
       isAdmin: updatedUser.isAdmin,
-      phone: updatedUser.phone,
-      address: updatedUser.address,
+      phone: updatedUser.phone || '',
+      address: updatedUser.address || {},
     });
-  } else {
-    res.status(404);
-    throw new Error('User not found');
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ message: 'Failed to update user profile' });
   }
 };
 
@@ -43,8 +54,19 @@ const updateUserProfile = async (req, res) => {
 // @access  Private
 const changeUserPassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  
+
   try {
+    if (!isSelfOrAdmin(req, req.params.id)) {
+      return res.status(403).json({ message: 'Not authorized to change this password' });
+    }
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ message: 'Current and new passwords are required' });
+    }
+    if (newPassword.length < 6 || newPassword.length > 64) {
+      return res.status(400).json({ message: 'New password must be between 6 and 64 characters' });
+    }
+
     const user = await User.findById(req.params.id);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -69,7 +91,11 @@ const changeUserPassword = async (req, res) => {
 // @access  Private
 const getUserProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id);
+    if (!isSelfOrAdmin(req, req.params.id)) {
+      return res.status(403).json({ message: 'Not authorized to view this profile' });
+    }
+
+    const user = await User.findById(req.params.id).select('-password');
     if (user) {
       res.json({
         _id: user._id,
@@ -78,7 +104,7 @@ const getUserProfile = async (req, res) => {
         username: user.username,
         isAdmin: user.isAdmin,
         phone: user.phone || '',
-        address: user.address || {}
+        address: user.address || {},
       });
     } else {
       res.status(404).json({ message: 'User not found' });

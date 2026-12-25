@@ -1,5 +1,28 @@
 const mongoose = require('mongoose');
 
+const reviewSchema = new mongoose.Schema({
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true,
+  },
+  fullname: {
+    type: String,
+    required: true,
+  },
+  rating: {
+    type: Number,
+    required: true,
+    min: 1,
+    max: 5,
+  },
+  comment: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+}, { timestamps: true });
+
 const plantSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -13,11 +36,13 @@ const plantSchema = new mongoose.Schema({
   price: {
     type: Number,
     required: true,
+    min: 0,
   },
   stock: {
     type: Number,
     required: true,
     default: 25,
+    min: 0,
   },
   image: {
     type: String,
@@ -38,6 +63,15 @@ const plantSchema = new mongoose.Schema({
     Temperature: String,
     Humidity: String,
     Pests: String,
+  },
+  reviews: [reviewSchema],
+  averageRating: {
+    type: Number,
+    default: 0,
+  },
+  numReviews: {
+    type: Number,
+    default: 0,
   },
 }, { timestamps: true });
 

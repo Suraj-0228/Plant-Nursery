@@ -1,13 +1,17 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
-import { Trash2, ShoppingCart } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Trash2, ShoppingCart, Heart, ArrowLeft } from 'lucide-react';
+import { useAuth, useCart, useModal } from '../context/contexts';
+import { apiFetch, PLANT_FALLBACK_IMAGE } from '../utils/api';
 
 const Wishlist = () => {
   const [wishlist, setWishlist] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
+  const { addToCart } = useCart();
+  const { showToast } = useModal();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchWishlist = async () => {
@@ -16,12 +20,9 @@ const Wishlist = () => {
         return;
       }
       try {
-        const res = await fetch(`http://localhost:5000/api/wishlist/${user._id}`);
-        if (!res.ok) {
-          throw new Error('Failed to fetch wishlist');
-        }
-        const data = await res.json();
-        setWishlist(data.plants);
+        setLoading(true);
+        const data = await apiFetch(`/api/wishlist/${user._id}`);
+        setWishlist(data.plants || []);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -31,74 +32,152 @@ const Wishlist = () => {
     fetchWishlist();
   }, [user]);
 
-  const handleRemove = async (plantId) => {
+  const handleRemove = async (e, plant) => {
+    e.stopPropagation();
     try {
-      await fetch(`http://localhost:5000/api/wishlist`, {
+      await apiFetch('/api/wishlist', {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ userId: user._id, plantId }),
+        body: JSON.stringify({ plantId: plant._id }),
       });
-      setWishlist(wishlist.filter(p => p._id !== plantId));
+      setWishlist((prev) => prev.filter((p) => p._id !== plant._id));
+      window.dispatchEvent(new Event('wishlistUpdated'));
+      showToast({
+        title: 'Removed',
+        message: `${plant.name} removed from your wishlist.`,
+        type: 'info',
+      });
     } catch (err) {
-      console.error('Failed to remove from wishlist', err);
+      showToast({
+        title: 'Error',
+        message: err.message || 'Failed to remove item from wishlist.',
+        type: 'error',
+      });
     }
   };
 
-  if (!user) {
+  if (loading) {
     return (
-      <div className="text-center py-16">
-        <h2 className="text-2xl font-semibold mb-4">Please log in</h2>
-        <p>You need to be logged in to view your wishlist.</p>
-        <Link to="/login" className="btn btn-primary mt-4">Login</Link>
+      <div className="flex justify-center items-center min-h-screen bg-base-100">
+        <span className="loading loading-spinner loading-lg text-primary"></span>
       </div>
     );
   }
 
-  if (loading) return <div className="flex justify-center items-center min-h-[60vh]"><span className="loading loading-spinner loading-lg"></span></div>;
-  if (error) return <div className="text-center py-16 text-red-500">Error: {error}</div>;
+  if (error) {
+    return (
+      <div className="text-center py-24 text-error bg-base-100 font-semibold">
+        Error loading wishlist: {error}
+      </div>
+    );
+  }
 
   return (
-    <div className="container mx-auto px-4 py-16 sm:px-6 lg:px-8">
-      <div className="flex justify-between items-center mb-12">
-        <h1 className="text-4xl font-bold">My Wishlist</h1>
-        <Link to="/category" className="btn btn-outline btn-primary">Continue Shopping</Link>
-      </div>
+    <div className="bg-base-100 min-h-screen py-16 px-4 sm:px-6 lg:px-8 transition-colors duration-300 relative overflow-hidden">
+      <div className="absolute top-10 left-10 w-96 h-96 rounded-full bg-primary/5 blur-[120px] pointer-events-none"></div>
 
-      {wishlist.length > 0 ? (
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {wishlist.map((plant) => (
-            <div key={plant._id} className="card bg-base-100 shadow-xl rounded-lg overflow-hidden group transform transition duration-500 hover:scale-105">
-              <figure className="relative h-64 w-full">
-                <Link to={`/plant/${plant._id}`}>
-                  <img src={plant.image} alt={plant.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
-                </Link>
-              </figure>
-              <div className="card-body p-4">
-                <h2 className="card-title text-xl font-bold truncate">{plant.name}</h2>
-                <div className="flex justify-between items-center mt-4">
-                  <p className="text-lg font-semibold text-primary">${plant.price.toFixed(2)}</p>
-                  <div className="flex gap-2">
-                    <button className="btn btn-primary btn-sm">
-                      <ShoppingCart className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => handleRemove(plant._id)} className="btn btn-error btn-sm">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+      <div className="mx-auto max-w-7xl relative">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-12">
+          <div className="space-y-2">
+            <span className="text-primary font-bold text-sm tracking-wider uppercase">Saved Collection</span>
+            <h1 className="text-4xl font-extrabold tracking-tight text-base-content font-heading">My Wishlist</h1>
+            <p className="text-base-content/75 text-sm">
+              Keep track of the plants you love and move them to your bag whenever you&apos;re ready.
+            </p>
+          </div>
+          <Link to="/category" className="btn btn-outline border-base-300 rounded-xl h-11 px-5 text-sm font-semibold flex items-center gap-2">
+            <ArrowLeft className="h-4 w-4" /> Continue Shopping
+          </Link>
+        </div>
+
+        {wishlist.length > 0 ? (
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {wishlist.map((plant) => (
+              <div
+                key={plant._id}
+                onClick={() => navigate(`/plant/${plant._id}`)}
+                className="premium-card group cursor-pointer flex flex-col h-full shadow-md"
+              >
+                <figure className="relative h-60 w-full overflow-hidden">
+                  <img
+                    src={plant.image}
+                    alt={plant.name}
+                    onError={(e) => {
+                      e.currentTarget.src = PLANT_FALLBACK_IMAGE;
+                    }}
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5">
+                    <span className="badge badge-primary border-none shadow-sm font-bold text-xs px-3 py-2">
+                      {plant.category}
+                    </span>
+                    {plant.stock === 0 && (
+                      <span className="badge bg-error border-none text-white font-extrabold text-[11px] px-2.5 py-2 shadow">
+                        Out of Stock
+                      </span>
+                    )}
+                    {plant.stock > 0 && plant.stock <= 5 && (
+                      <span className="badge bg-warning border-none text-black font-extrabold text-[11px] px-2.5 py-2 shadow">
+                        Only {plant.stock} Left
+                      </span>
+                    )}
+                  </div>
+                </figure>
+
+                <div className="p-5 bg-base-100 flex-grow flex flex-col justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-base-content font-heading group-hover:text-primary transition-colors truncate">
+                      {plant.name}
+                    </h2>
+                    <p className="text-xs text-base-content/65 mt-1">{plant.careDifficulty} Care</p>
+                  </div>
+
+                  <div className="flex justify-between items-center pt-3 border-t border-base-200">
+                    <p className="text-xl font-bold text-primary font-heading">₹{plant.price.toFixed(2)}</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToCart(plant);
+                        }}
+                        disabled={plant.stock === 0}
+                        className="btn btn-primary btn-sm rounded-xl btn-premium px-3 disabled:bg-base-300 disabled:text-base-content/40 border-none"
+                        title={plant.stock === 0 ? 'Out of stock' : 'Add to bag'}
+                      >
+                        <ShoppingCart className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleRemove(e, plant)}
+                        className="btn btn-ghost btn-sm rounded-xl text-error hover:bg-error/10"
+                        title="Remove from wishlist"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center p-16 rounded-[32px] border border-base-300/40 glass-card max-w-lg mx-auto space-y-6">
+            <div className="bg-rose-500/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto text-rose-500">
+              <Heart size={36} />
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-16">
-          <h2 className="text-2xl font-semibold mb-4">Your Wishlist is Empty!!</h2>
-          <p>Explore our Collection and Find Your Next Green Friend!</p>
-          <Link to="/category" className="btn btn-primary mt-4">Browse Plants</Link>
-        </div>
-      )}
+            <h2 className="text-2xl font-bold font-heading text-base-content">Your wishlist is empty</h2>
+            <p className="text-base-content/75 text-sm max-w-xs mx-auto">
+              Save your favorite plants while browsing so you can easily revisit and add them to your bag later.
+            </p>
+            <Link
+              to="/category"
+              className="btn btn-primary h-12 px-6 rounded-xl btn-premium text-sm font-semibold inline-flex items-center justify-center gap-2"
+            >
+              Browse Plants
+            </Link>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

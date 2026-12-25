@@ -1,3 +1,18 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --font-display: 'Outfit', sans-serif;
+
+  --color-primary: #124c36;
+  --color-primary-focus: #0c3525;
+  --color-accent: #d4af37;
+  --color-accent-focus: #c29d2b;
+  --color-sage: #8fae9b;
+  --color-gold: #d4af37;
+}
+
 /* Premium Layout Styles & Custom Theme Overrides */
 
 /* Premium Light Theme Override */
@@ -58,6 +73,7 @@ body {
   font-family: 'Plus Jakarta Sans', sans-serif;
   background-color: var(--color-base-100);
   color: var(--color-base-content);
+  overflow-x: clip;
   transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
 }
 
@@ -66,12 +82,23 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   letter-spacing: -0.02em;
 }
 
-/* Safe override to prevent text-xs from being too small, as requested */
-.text-xs, 
-.badge-xs,
-.btn-xs {
-  font-size: 0.825rem !important; /* scales up to text-sm */
-  line-height: 1.25rem !important;
+/* Custom subtle scrollbars for scrollable modals and tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(143, 174, 155, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(18, 76, 54, 0.55);
 }
 
 /* Premium Glassmorphism Classes */
@@ -112,27 +139,44 @@ html[data-theme="premium-dark"] .glass-input {
   outline: none;
 }
 
-/* Fix for transparent select option popups */
+/* Fix for transparent select & picker popups */
+select,
+select.glass-input,
+select.select {
+  background-color: #f3f5f3 !important;
+  color: #162a21 !important;
+  border: 1px solid #d5dfd9 !important;
+}
+
+html[data-theme="premium-dark"] select,
+html[data-theme="premium-dark"] select.glass-input,
+html[data-theme="premium-dark"] select.select {
+  background-color: #0d1e19 !important;
+  color: #f0f7f3 !important;
+  border: 1px solid #1e3a30 !important;
+}
+
+select::picker(select) {
+  background-color: #f3f5f3 !important;
+  border: 1px solid #d5dfd9 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16) !important;
+}
+
+html[data-theme="premium-dark"] select::picker(select) {
+  background-color: #0d1e19 !important;
+  border: 1px solid #1e3a30 !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65) !important;
+}
+
 select option {
-  background-color: var(--color-base-200, #f3f5f3) !important;
-  color: var(--color-base-content, #162a21) !important;
+  background-color: #f3f5f3 !important;
+  color: #162a21 !important;
 }
 
 html[data-theme="premium-dark"] select option {
-  background-color: var(--color-base-200, #0d1e19) !important;
-  color: var(--color-base-content, #f0f7f3) !important;
-}
-
-/* Hide all scrollbars globally */
-*::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-}
-
-* {
-  -ms-overflow-style: none !important;  /* IE and Edge */
-  scrollbar-width: none !important;  /* Firefox */
+  background-color: #0d1e19 !important;
+  color: #f0f7f3 !important;
 }
 
 /* Hide number input spinners (scroll arrows) globally */
@@ -193,6 +237,60 @@ input[type=number] {
   }
 }
 
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pulseSubtle {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes bounceSubtle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s ease-out forwards;
+}
+
+.animate-scale-up {
+  animation: scaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pulse-subtle {
+  animation: pulseSubtle 2.8s ease-in-out infinite;
+}
+
+.animate-bounce-subtle {
+  animation: bounceSubtle 2.4s ease-in-out infinite;
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -249,11 +347,13 @@ html[data-theme="premium-dark"] .btn-premium:hover {
 /* Opaque Dropdown Popups to prevent overlapping transparency text issue */
 .opaque-dropdown {
   background-color: #fbfbfa !important;
+  border-color: #e2e8e4 !important;
   opacity: 1 !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 html[data-theme="premium-dark"] .opaque-dropdown {
-  background-color: #07110e !important;
+  background-color: #0d1e19 !important;
+  border-color: #1e3a30 !important;
 }

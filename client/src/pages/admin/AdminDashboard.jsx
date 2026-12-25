@@ -1,143 +1,205 @@
-import React, { useState, useEffect } from 'react';
-import { Sprout, Users, IndianRupee, Sparkles, TrendingUp, Calendar, Bell } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Sprout,
+  Users,
+  IndianRupee,
+  Sparkles,
+  Calendar,
+  Bell,
+  ShoppingBag,
+  AlertTriangle,
+  ArrowRight,
+  PackageCheck,
+  Plus,
+} from 'lucide-react';
 import SalesChart from '../../components/SalesChart';
+import { useModal } from '../../context/contexts';
+import { apiFetch, PLANT_FALLBACK_IMAGE } from '../../utils/api';
+
+const LOW_STOCK_THRESHOLD = 5;
 
 const AdminDashboard = () => {
-  const [plantCount, setPlantCount] = useState(0);
-  const [userCount, setUserCount] = useState(0);
-  const [orderCount, setOrderCount] = useState(0);
-  const [totalRevenue, setTotalRevenue] = useState(0);
-  
-  const [recentOrders, setRecentOrders] = useState([]);
-  const [recentUsers, setRecentUsers] = useState([]);
-  const [notifications, setNotifications] = useState([]);
+  const [plants, setPlants] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [openInquiriesCount, setOpenInquiriesCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [clearedAlerts, setClearedAlerts] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [restockingId, setRestockingId] = useState(null);
+  const { showToast, showPopup } = useModal();
 
-  const fetchPlantCount = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
-      const res = await fetch('/api/plants');
-      if (res.ok) {
-        const data = await res.json();
-        setPlantCount(data.length);
-      }
-    } catch (e) {
-      console.error(e);
+      setLoading(true);
+      const [plantsRes, usersRes, ordersRes, msgsRes] = await Promise.all([
+        apiFetch('/api/plants'),
+        apiFetch('/api/auth'),
+        apiFetch('/api/orders'),
+        apiFetch('/api/support/messages').catch(() => []),
+      ]);
+      setPlants(Array.isArray(plantsRes) ? plantsRes : []);
+      setUsers(Array.isArray(usersRes) ? usersRes : []);
+      setOrders(Array.isArray(ordersRes?.data) ? ordersRes.data : []);
+      setOpenInquiriesCount(
+        Array.isArray(msgsRes) ? msgsRes.filter((m) => (m.status || 'New') === 'New').length : 0
+      );
+    } catch (err) {
+      setError(err.message || 'Failed to load dashboard data');
+    } finally {
+      setLoading(false);
     }
-  };
-
-  const fetchUserCount = async () => {
-    try {
-      const res = await fetch('/api/auth');
-      if (res.ok) {
-        const data = await res.json();
-        setUserCount(data.length);
-        setRecentUsers(data);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const fetchOrdersData = async () => {
-    try {
-      const res = await fetch('/api/orders');
-      if (res.ok) {
-        const data = await res.json();
-        const ordersList = data.data || [];
-        setOrderCount(ordersList.length);
-        setRecentOrders(ordersList);
-        
-        // Sum up totalAmount of all delivered orders
-        const deliveredOrders = ordersList.filter(o => o.orderStatus === 'Delivered');
-        const sum = deliveredOrders.reduce((acc, order) => acc + (order.totalAmount || 0), 0);
-        setTotalRevenue(sum);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  useEffect(() => {
-    fetchPlantCount();
-    fetchUserCount();
-    fetchOrdersData();
   }, []);
 
   useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
+
+  const totalRevenue = useMemo(() => {
+    return orders
+      .filter((o) => o.orderStatus === 'Delivered')
+      .reduce((acc, order) => acc + (order.totalAmount || 0), 0);
+  }, [orders]);
+
+  const lowStockPlants = useMemo(() => {
+    return plants
+      .filter((p) => (p.stock ?? 0) <= LOW_STOCK_THRESHOLD)
+      .sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
+  }, [plants]);
+
+  const lowStockCount = lowStockPlants.length;
+
+  const pendingOrdersCount = useMemo(
+    () => orders.filter((o) => o.orderStatus === 'Confirmed' || o.orderStatus === 'Processing').length,
+    [orders]
+  );
+
+  const notifications = useMemo(() => {
+    if (clearedAlerts) return [];
     const list = [];
-    
-    // 1. Static system online alert
-    list.push({
-      id: 'db-status',
-      title: 'Greenhouse Systems Online',
-      description: 'Nursery database and server connections are nominal.',
-      time: 'Just now',
-      unread: true
+
+    const outOfStock = plants.filter((p) => p.stock === 0);
+    if (outOfStock.length > 0) {
+      list.push({
+        id: 'oos-alert',
+        title: `${outOfStock.length} Plant(s) Out of Stock`,
+        description: outOfStock.slice(0, 3).map((p) => p.name).join(', '),
+        time: 'Inventory',
+      });
+    }
+
+    const lowStock = plants.filter((p) => p.stock > 0 && p.stock <= LOW_STOCK_THRESHOLD);
+    if (lowStock.length > 0) {
+      list.push({
+        id: 'low-stock-alert',
+        title: `${lowStock.length} Low Stock Warning(s)`,
+        description: lowStock.slice(0, 3).map((p) => `${p.name} (${p.stock} left)`).join(', '),
+        time: 'Inventory',
+      });
+    }
+
+    const confirmedOrders = orders.filter((o) => o.orderStatus === 'Confirmed');
+    confirmedOrders.slice(0, 2).forEach((order) => {
+      list.push({
+        id: `order-${order._id}`,
+        title: 'Confirmed Order Awaiting Processing',
+        description: `Order #${order._id.substring(order._id.length - 8).toUpperCase()} — ₹${(order.totalAmount || 0).toFixed(2)}`,
+        time: new Date(order.orderDate).toLocaleDateString(),
+      });
     });
 
-    // 2. Revenue Milestone
-    if (totalRevenue > 0) {
+    if (openInquiriesCount > 0) {
       list.push({
-        id: 'revenue-alert',
-        title: 'Revenue Milestone Reach',
-        description: `Total revenue reaches ₹${totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`,
-        time: '5m ago',
-        unread: true
+        id: 'open-inquiries-alert',
+        title: `${openInquiriesCount} Open Contact Inquiry(s)`,
+        description: 'Review customer messages in Inquiries & News.',
+        time: 'Support',
       });
     }
 
-    // 3. Dynamic new orders list
-    const pendingOrders = recentOrders.filter(o => o.orderStatus === 'Confirmed');
-    if (pendingOrders.length > 0) {
-      pendingOrders.slice(0, 2).forEach((order, idx) => {
+    if (users.length > 0) {
+      const latestUser = [...users].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+      if (latestUser) {
         list.push({
-          id: `order-${order._id}`,
-          title: 'Pending Order Confirmed',
-          description: `Order #${order._id.substring(order._id.length - 8).toUpperCase()} is awaiting logistics processing.`,
-          time: idx === 0 ? '10m ago' : '1h ago',
-          unread: true
+          id: `user-${latestUser._id}`,
+          title: 'Latest Member Joined',
+          description: `${latestUser.fullname} (${latestUser.email})`,
+          time: new Date(latestUser.createdAt).toLocaleDateString(),
         });
-      });
+      }
     }
 
-    // 4. Dynamic new users list
-    if (recentUsers.length > 0) {
-      const sortedUsers = [...recentUsers].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-      sortedUsers.slice(0, 2).forEach((userRecord, idx) => {
-        list.push({
-          id: `user-${userRecord._id}`,
-          title: 'New Member Onboarded',
-          description: `${userRecord.fullname} registered a new account profile.`,
-          time: idx === 0 ? '2h ago' : '1d ago',
-          unread: true
-        });
-      });
-    }
+    return list;
+  }, [plants, orders, users, openInquiriesCount, clearedAlerts]);
 
-    setNotifications(list);
-    setUnreadCount(list.length);
-  }, [recentOrders, recentUsers, totalRevenue]);
+  useEffect(() => {
+    setUnreadCount(notifications.length);
+  }, [notifications]);
+
+  const handleQuickRestock = async (plant, addUnits = 20) => {
+    try {
+      setRestockingId(plant._id);
+      const nextStock = (plant.stock ?? 0) + addUnits;
+      const updated = await apiFetch(`/api/plants/${plant._id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ stock: nextStock }),
+      });
+      setPlants((prev) => prev.map((p) => (p._id === plant._id ? updated : p)));
+      showToast({
+        title: 'Stock Replenished',
+        message: `${plant.name} restocked to ${nextStock} units.`,
+        type: 'success',
+      });
+    } catch (err) {
+      showPopup({
+        title: 'Restock Failed',
+        message: err.message || 'Could not update plant stock.',
+        type: 'error',
+      });
+    } finally {
+      setRestockingId(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center min-h-[60vh]">
+        <span className="loading loading-spinner loading-lg text-primary"></span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 rounded-2xl bg-error/10 border border-error/30 text-error font-semibold">
+        {error}
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-10">
-      
+    <div className="space-y-8">
       {/* Top Welcome Panel */}
       <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-base-200/50 p-6 rounded-3xl border border-base-300/40 glass-card">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-bold font-heading text-base-content">GreenThumb Control Console</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold font-heading text-base-content">GreenThumb Control Console</h1>
             <Sparkles className="h-5 w-5 text-accent" />
           </div>
-          <p className="text-base-content/70 text-sm">System parameters: online. Greenhouse status: nominal.</p>
+          <p className="text-base-content/70 text-sm">Real-time overview of inventory, customers, orders, and revenue.</p>
         </div>
+
         <div className="flex items-center gap-3">
           <div className="p-3 rounded-xl bg-base-100 border border-base-300/40 text-base-content/80 flex items-center gap-2 text-sm font-semibold">
             <Calendar className="h-4.5 w-4.5 text-primary" />
             <span>{new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
           </div>
+
           <div className="relative">
-            <button 
+            <button
               onClick={() => {
                 setShowNotifications(!showNotifications);
                 setUnreadCount(0);
@@ -151,16 +213,15 @@ const AdminDashboard = () => {
               )}
             </button>
 
-            {/* Notifications popover */}
             {showNotifications && (
               <div className="absolute right-0 mt-3 p-4 shadow-2xl border border-base-300 rounded-2xl w-80 animate-fade-in-up z-50 text-left space-y-3 opaque-dropdown">
                 <div className="flex justify-between items-center pb-2 border-b border-base-300/40">
                   <span className="font-extrabold text-sm tracking-tight text-base-content font-heading">Greenhouse Alerts</span>
-                  <button 
+                  <button
                     onClick={() => {
-                      setNotifications([]);
+                      setClearedAlerts(true);
                       setUnreadCount(0);
-                    }} 
+                    }}
                     className="text-xs font-semibold text-primary hover:text-accent transition-colors"
                   >
                     Clear All
@@ -169,19 +230,20 @@ const AdminDashboard = () => {
 
                 <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
                   {notifications.length > 0 ? (
-                    notifications.map(n => (
-                      <div key={n.id} className="p-3 rounded-xl bg-base-200 border border-base-300/20 text-xs space-y-1 hover:bg-base-300/30 transition-colors">
-                        <div className="flex justify-between items-center">
+                    notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className="p-3 rounded-xl bg-base-200 border border-base-300/20 text-xs space-y-1 hover:bg-base-300/30 transition-colors"
+                      >
+                        <div className="flex justify-between items-center gap-2">
                           <span className="font-bold text-base-content font-heading">{n.title}</span>
-                          <span className="text-[10px] text-base-content/50">{n.time}</span>
+                          <span className="text-[10px] text-base-content/50 shrink-0">{n.time}</span>
                         </div>
                         <p className="text-base-content/75 leading-relaxed">{n.description}</p>
                       </div>
                     ))
                   ) : (
-                    <div className="text-center py-6 text-base-content/50 text-xs">
-                      No active greenhouse alerts.
-                    </div>
+                    <div className="text-center py-6 text-base-content/50 text-xs">No active greenhouse alerts.</div>
                   )}
                 </div>
               </div>
@@ -191,71 +253,165 @@ const AdminDashboard = () => {
       </header>
 
       {/* Statistics Tiles Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        {/* Stat: Total Plants */}
-        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-primary/10 to-primary-focus/5 shadow-md flex justify-between items-start relative overflow-hidden group">
-          <div className="space-y-4 relative z-10">
-            <span className="text-primary font-bold text-sm tracking-wider uppercase">Active Inventory</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-primary/10 to-primary/5 shadow-md flex justify-between items-start group">
+          <div className="space-y-3">
+            <span className="text-primary font-bold text-xs tracking-wider uppercase">Plant Catalog</span>
             <div className="space-y-1">
-              <h2 className="text-5xl font-extrabold text-base-content font-heading">{plantCount}</h2>
-              <p className="text-emerald-500 font-semibold text-sm flex items-center gap-1">
-                <TrendingUp className="h-4 w-4" /> +12% this week
+              <h2 className="text-4xl font-extrabold text-base-content font-heading">{plants.length}</h2>
+              <p className={`font-semibold text-xs flex items-center gap-1 ${lowStockCount > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                {lowStockCount > 0 ? (
+                  <>
+                    <AlertTriangle className="h-3.5 w-3.5" /> {lowStockCount} low / out of stock
+                  </>
+                ) : (
+                  'All listings healthy'
+                )}
               </p>
             </div>
           </div>
-          <div className="bg-primary/10 p-4 rounded-2xl text-primary group-hover:scale-110 transition-transform duration-300 relative z-10">
-            <Sprout className="w-8 h-8" />
+          <div className="bg-primary/10 p-3.5 rounded-2xl text-primary group-hover:scale-110 transition-transform duration-300">
+            <Sprout className="w-7 h-7" />
           </div>
         </div>
 
-        {/* Stat: Total Users */}
-        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-accent/10 to-accent-focus/5 shadow-md flex justify-between items-start relative overflow-hidden group">
-          <div className="space-y-4 relative z-10">
-            <span className="text-accent font-bold text-sm tracking-wider uppercase">Registered Users</span>
+        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-accent/10 to-accent/5 shadow-md flex justify-between items-start group">
+          <div className="space-y-3">
+            <span className="text-accent font-bold text-xs tracking-wider uppercase">Registered Users</span>
             <div className="space-y-1">
-              <h2 className="text-5xl font-extrabold text-base-content font-heading">{userCount}</h2>
-              <p className="text-emerald-500 font-semibold text-sm flex items-center gap-1">
-                <TrendingUp className="h-4 w-4" /> +8% this month
+              <h2 className="text-4xl font-extrabold text-base-content font-heading">{users.length}</h2>
+              <p className="text-base-content/65 font-semibold text-xs">
+                {users.filter((u) => !u.isBlocked).length} active accounts
               </p>
             </div>
           </div>
-          <div className="bg-accent/10 p-4 rounded-2xl text-accent group-hover:scale-110 transition-transform duration-300 relative z-10">
-            <Users className="w-8 h-8" />
+          <div className="bg-accent/10 p-3.5 rounded-2xl text-accent group-hover:scale-110 transition-transform duration-300">
+            <Users className="w-7 h-7" />
           </div>
         </div>
 
-        {/* Stat: Total Revenue */}
-        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-primary/10 to-primary-focus/5 shadow-md flex justify-between items-start relative overflow-hidden group">
-          <div className="space-y-4 relative z-10">
-            <span className="text-primary font-bold text-sm tracking-wider uppercase">Total Revenue</span>
+        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-primary/10 to-primary/5 shadow-md flex justify-between items-start group">
+          <div className="space-y-3">
+            <span className="text-primary font-bold text-xs tracking-wider uppercase">Total Orders</span>
             <div className="space-y-1">
-              <h2 className="text-5xl font-extrabold text-base-content font-heading">
+              <h2 className="text-4xl font-extrabold text-base-content font-heading">{orders.length}</h2>
+              <p className="text-base-content/65 font-semibold text-xs">{pendingOrdersCount} pending fulfillment</p>
+            </div>
+          </div>
+          <div className="bg-primary/10 p-3.5 rounded-2xl text-primary group-hover:scale-110 transition-transform duration-300">
+            <ShoppingBag className="w-7 h-7" />
+          </div>
+        </div>
+
+        <div className="p-6 rounded-[28px] border border-base-300/40 bg-gradient-to-tr from-emerald-500/10 to-emerald-500/5 shadow-md flex justify-between items-start group">
+          <div className="space-y-3">
+            <span className="text-emerald-400 font-bold text-xs tracking-wider uppercase">Realized Revenue</span>
+            <div className="space-y-1">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-base-content font-heading">
                 ₹{totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h2>
-              <p className="text-emerald-500 font-semibold text-sm flex items-center gap-1">
-                <TrendingUp className="h-4 w-4" /> +15% more than last week
+              <p className="text-base-content/65 font-semibold text-xs">
+                From {orders.filter((o) => o.orderStatus === 'Delivered').length} delivered orders
               </p>
             </div>
           </div>
-          <div className="bg-primary/10 p-4 rounded-2xl text-primary group-hover:scale-110 transition-transform duration-300 relative z-10">
-            <IndianRupee className="w-8 h-8" />
+          <div className="bg-emerald-500/15 p-3.5 rounded-2xl text-emerald-400 group-hover:scale-110 transition-transform duration-300">
+            <IndianRupee className="w-7 h-7" />
           </div>
         </div>
-
       </div>
+
+      {/* Stock Replenishment Reminders Section */}
+      <section className="p-6 sm:p-8 rounded-[28px] border border-amber-500/25 bg-base-200/50 shadow-lg space-y-5 glass-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className={`p-2.5 rounded-xl ${lowStockCount > 0 ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400'}`}>
+              {lowStockCount > 0 ? <AlertTriangle className="h-5 w-5" /> : <PackageCheck className="h-5 w-5" />}
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-base-content font-heading">
+                Stock Replenishment Reminders
+              </h2>
+              <p className="text-xs text-base-content/65">
+                Products with {LOW_STOCK_THRESHOLD} or fewer units remaining in nursery inventory.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            to="/admin/plants?filter=low-stock"
+            className="btn btn-ghost btn-sm text-primary hover:bg-primary/10 rounded-xl font-semibold flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            Manage Inventory <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        {lowStockPlants.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-base-100/60 border border-base-300/30 text-center text-sm text-emerald-400 font-semibold">
+            All plants are well stocked (more than {LOW_STOCK_THRESHOLD} units available).
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {lowStockPlants.map((plant) => {
+              const isOut = (plant.stock ?? 0) === 0;
+              return (
+                <div
+                  key={plant._id}
+                  className={`p-4 rounded-2xl bg-base-100/80 border flex items-center justify-between gap-3 transition-all ${
+                    isOut ? 'border-error/40' : 'border-amber-500/35'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-base-200 border border-base-300/30 shrink-0">
+                      <img
+                        src={plant.image}
+                        alt={plant.name}
+                        onError={(e) => {
+                          e.currentTarget.src = PLANT_FALLBACK_IMAGE;
+                        }}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-base-content font-heading truncate">{plant.name}</p>
+                      <p className="text-xs text-base-content/60 truncate">{plant.category}</p>
+                      <span
+                        className={`inline-block mt-1 badge border-none font-bold text-[11px] px-2 py-1 ${
+                          isOut ? 'bg-error/15 text-error' : 'bg-amber-500/15 text-amber-400'
+                        }`}
+                      >
+                        {isOut ? 'Out of Stock (0 left)' : `Low Stock: ${plant.stock} left`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleQuickRestock(plant, 20)}
+                    disabled={restockingId === plant._id}
+                    className="btn btn-primary btn-xs h-8 px-3 rounded-xl font-semibold shrink-0 flex items-center gap-1"
+                    title="Add 20 units to inventory"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {restockingId === plant._id ? '...' : '+20'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Chart Section */}
       <div className="p-6 sm:p-8 rounded-[28px] border border-base-300/40 bg-base-200/50 shadow-lg">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-base-content font-heading">Financial Metrics</h2>
-          <span className="badge badge-primary border-none font-bold text-xs px-3 py-2.5">Live Feed</span>
+          <h2 className="text-xl font-bold text-base-content font-heading">Revenue Overview</h2>
+          <span className="badge badge-primary border-none font-bold text-xs px-3 py-2.5">Live Data</span>
         </div>
-        <div className="h-96 w-full flex items-center justify-center p-2 rounded-2xl bg-base-100 border border-base-300/30 overflow-hidden shadow-inner">
-          <SalesChart />
+        <div className="h-80 sm:h-96 w-full p-4 rounded-2xl bg-base-100 border border-base-300/30 overflow-hidden shadow-inner">
+          <SalesChart orders={orders} />
         </div>
       </div>
-
     </div>
   );
 };

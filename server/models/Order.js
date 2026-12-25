@@ -13,12 +13,41 @@ const orderSchema = new mongoose.Schema({
         ref: 'Plant',
         required: true,
       },
+      name: { type: String },
+      image: { type: String },
+      category: { type: String },
+      price: { type: Number },
       quantity: {
         type: Number,
         required: true,
+        min: 1,
       },
     },
   ],
+  subtotal: {
+    type: Number,
+    default: 0,
+  },
+  couponCode: {
+    type: String,
+    default: null,
+  },
+  discountAmount: {
+    type: Number,
+    default: 0,
+  },
+  taxRate: {
+    type: Number,
+    default: 5,
+  },
+  taxAmount: {
+    type: Number,
+    default: 0,
+  },
+  codFee: {
+    type: Number,
+    default: 0,
+  },
   totalAmount: {
     type: Number,
     required: true,
@@ -52,6 +81,7 @@ const orderSchema = new mongoose.Schema({
     type: String,
     required: true,
     default: 'Pending',
+    enum: ['Pending', 'Paid', 'Refunded'],
   },
   orderStatus: {
     type: String,

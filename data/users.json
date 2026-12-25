@@ -1,9 +1,10 @@
 [
   {
-    "fullname": "Admin User",
+    "fullname": "GreenThumb Admin",
     "email": "admin@greenthumb.com",
-    "username": "admin_001",
-    "password": "$2b$10$xRccLWgoXilxsQtcmXH5Tea7iV0yTOigTk.N5sZrPgKtcLNKpKHuW",
+    "username": "greenthumb_admin",    
+    "password": "$2b$10$L.8qT3oaZ5aztlRo7y9WkuvJKuO6vx8xX6XP441ErincKzbsIxvvC",
+
     "isAdmin": true
   }
 ]

@@ -1,213 +1,230 @@
-# 🌿 GreenThumb Nursery
+# GreenThumb Nursery — E-Commerce Platform
 
-A production-ready full-stack e-commerce web application for an online plant nursery. Built with **React** on the frontend and **Node.js + Express + MongoDB** on the backend, GreenThumb Nursery allows users to browse, wishlist, and purchase plants — with a dedicated admin panel for managing inventory, users, orders, and dynamic tax regulations.
+A full-stack **MERN** botanical e-commerce web application built with **React 19**, **Vite 7**, **Tailwind CSS 4**, **DaisyUI 5**, **Express 5**, and **MongoDB / Mongoose 8**.
+
+GreenThumb Nursery delivers a complete customer storefront (catalog search/filters, verified plant reviews & ratings, wishlist, server-synced cart, promo coupons, GST calculation, and downloadable PDF tax invoices) alongside a full admin operations dashboard (inventory & low-stock alerts, forward-only order fulfillment, promo coupon management, dynamic tax settings, support inbox, and newsletter subscriber export).
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Running the App](#running-the-app)
-  - [Seeding the Database](#seeding-the-database)
-- [API Reference](#api-reference)
-- [Pages & Routes](#pages--routes)
-- [Admin Panel](#admin-panel)
-- [Data Models](#data-models)
 - [Environment Variables](#environment-variables)
-- [Known Limitations](#known-limitations)
+- [Database Seeding](#database-seeding)
+- [Testing & Verification](#testing--verification)
+- [API Reference](#api-reference)
+- [Future Enhancements](#future-enhancements)
 
 ---
 
-## ✨ Features
+## Features
 
-### User Features
-- 🔐 **Secure Authentication** — Register and log in with email & password (secured with bcrypt hashing and password visibility toggle)
-- 🛍️ **Browse Plants** — View all plants or filter by category (Indoor, Outdoor, Herbs & Vegetables, Flowers)
-- 🔍 **Plant Details** — View detailed specifications including dynamic care difficulty, description tabs, and live stock warnings
-- 🛒 **Shopping Cart** — Add/remove items, update quantities (cart persisted in `localStorage` with checkout limits checked against database inventory)
-- ❤️ **Wishlist** — Save favourite plants for later (with automatic header badge count polling)
-- 💳 **Checkout & Payment** — Enter shipping/billing details and choose a payment method (Card, UPI, COD) with dynamic invoice summaries
-- 📦 **Order Tracking** — View past orders and their status (Pending, Confirmed, Shipped, Delivered, Cancelled)
-- 👤 **Account Management** — View and edit profile information
-- 🌱 **Plant Care Guide** — Dedicated guide page with care instructions
-- ℹ️ **Legal & Support** — Complete support portal including animated FAQ accordions, Privacy Policy, and Terms of Service agreements
+### Storefront (Customer)
+- **Catalog & Discovery**: Browse plants by category (`Indoor Plants`, `Outdoor Plants`, `Succulents`, `Flowering Plants`, `Tools & Pots`), care difficulty, stock availability, and keyword search.
+- **Plant Detail & Reviews**: View care instructions, real-time stock counts, average ratings, and submit customer reviews (`1–5` stars + comment).
+- **Wishlist & Server-Synced Cart**: Per-user persistent cart (`CartContext`) with automatic server stock and price re-synchronization (`syncCartWithServer`) on Cart and Checkout pages.
+- **Promo Coupons & Dynamic Tax**: Apply active promo codes at checkout with percentage discounts, minimum order validation, expiry checks, and dynamically configured GST rates.
+- **Checkout & Payment Modes**: Supports Prepaid (`Card`, `UPI`, `Net Banking`) and `COD` (with ₹50 handling fee; payment remains `Pending` until delivered).
+- **Order Tracking & PDF Tax Invoices**: Filter orders by status (`Confirmed`, `Processing`, `Shipped`, `Delivered`, `Cancelled`) or search by order ID / plant name, cancel eligible orders (automatically restoring stock and marking Prepaid orders `Refunded`), and download itemized PDF tax invoices (`client/src/utils/invoicePdf.js`) upon delivery.
+- **Botanical Guides & Support**: Dedicated Care Guide, About, FAQ, Privacy Policy, Terms & Conditions, Contact Form, and Newsletter Subscription pages, plus Light/Dark theme persistence.
 
-### Admin Features
-- 📊 **Dashboard** — Overview of total plants, users, and realized revenue (calculated dynamically from delivered orders)
-- 🌿 **Manage Plants** — Create, update, delete, and restock plant listings with inventory quantity tracking
-- 📋 **Manage Orders** — View orders, update statuses (Confirmed → Processing → Shipped → Delivered), with user cancellation blocks
-- 👥 **Manage Users** — View users, update roles, and delete profiles
-- ⚙️ **GST Settings** — Configure and save the global Goods and Services Tax (GST) percentage applied dynamically at checkout
+### Admin Dashboard
+- **Analytics & Alerts**: Sales trend chart (`Chart.js`), revenue/order metrics, low-stock inventory reminders, and open support inquiry notifications.
+- **Plant Inventory (`ManagePlants`)**: Create, edit, filter, and delete botanical products and stock counts.
+- **Order Fulfillment (`ManageOrders`)**: Enforce forward-only status progression (`Confirmed → Processing → Shipped → Delivered`), lock `Cancelled` and `Delivered` orders, and auto-mark `COD` orders `Paid` upon `Delivered`.
+- **Promo Coupons (`ManageCoupons`)**: Create promo codes, configure discount percentages and minimum order amounts, toggle active/paused status, track usage counts, and delete coupons.
+- **Support Inbox & Subscribers (`ManageSupport`)**: Filter inquiries (`All`, `New`, `Resolved`), resolve/reopen messages, search newsletter subscribers, and export subscriber lists as CSV.
+- **Users & Tax Configuration (`ManageUsers`, `ManageTax`)**: Manage registered accounts and update global GST percentage settings.
 
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-| Technology | Version | Purpose |
-|---|---|---|
-| React | 19 | UI framework with route-level lazy loading |
-| React Router DOM | 7 | Client-side routing & viewport scroll resets |
-| Vite | 7 | Build tool & dev server |
-| DaisyUI | 5 | Component library |
-| Tailwind CSS | 4 | Styling framework |
-| Chart.js + react-chartjs-2 | 4 / 5 | Analytics charts in admin dashboard |
-| Lucide React | 0.542 | Icon set |
-
-### Backend
-| Technology | Version | Purpose |
-|---|---|---|
-| Node.js | — | Runtime environment |
-| Express | 5 | Web framework |
-| Mongoose | 8 | MongoDB ODM |
-| Bcryptjs | 3 | Password hashing security |
-| CORS | 2 | Cross-origin resource sharing |
-
-### Database
-- **MongoDB** (local instance at `mongodb://localhost:27017/plant-nursery`)
+### Security & Platform Hardening
+- **Signed JWT Authentication**: Stateless HS256 token verification (`node:crypto`) with `protect` and `adminOnly` middleware and strict `JWT_SECRET` enforcement in production.
+- **IP Rate Limiting**: Fixed-window rate limiter on `/api/auth/login`, `/api/auth/register`, and `/api/support/*` returning standard `X-RateLimit-*` and `Retry-After` headers.
+- **HTTP Security Headers & Pagination**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, and optional `?page=&limit=` pagination with `X-Total-Count` and `X-Total-Pages` headers on plants and orders endpoints.
 
 ---
 
-## 📁 Project Structure
+## Tech Stack
 
-```
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, React Router DOM 7, Vite 7, Tailwind CSS 4 (`@tailwindcss/vite`), DaisyUI 5, Chart.js 4, React Chartjs 2, Lucide React |
+| **Backend** | Node.js, Express 5, Mongoose 8, Bcryptjs 3, CORS 2, Node `crypto` (HS256 JWT) |
+| **Database** | MongoDB |
+| **Testing** | Node.js built-in test runner (`node --test`) |
+
+---
+
+## Project Structure
+
+```text
 Plant-Nursery/
-├── client/                      # React frontend (Vite)
-│   ├── index.html               # App entry HTML
-│   ├── vite.config.js           # Vite config with proxy to backend (:5000)
+├── README.md
+├── data/
+│   ├── plants.json
+│   └── users.json
+├── client/
+│   ├── index.html
 │   ├── package.json
+│   ├── vite.config.js
+│   ├── public/
+│   │   └── leaf.svg
 │   └── src/
-│       ├── main.jsx             # React app entry point
-│       ├── App.jsx              # Root component & lazy-loaded routes
-│       ├── index.css            # Custom CSS overrides & scrollbar hides
-│       ├── context/
-│       │   ├── AuthContext.jsx  # Global auth state
-│       │   ├── CartContext.jsx  # Global cart state
-│       │   └── ModalContext.jsx # Global custom popup modal triggers
+│       ├── App.jsx
+│       ├── index.css
+│       ├── main.jsx
 │       ├── components/
-│       │   ├── Navbar.jsx       # Navigation bar with opaque dropdowns
-│       │   ├── Footer.jsx       # Site footer with legal links
-│       │   ├── AdminSidenav.jsx # Admin sidebar navigation with confirm logout
-│       │   ├── SalesChart.jsx   # Chart.js analytics chart
-│       │   ├── ScrollToTop.jsx  # Resets window scroll position on navigation
-│       │   ├── PrivateRoute.jsx # Redirects unauthenticated users
-│       │   └── AdminRoute.jsx   # Redirects non-admin users
-│       └── pages/
-│           ├── Home.jsx         # Hero page with featured plant stock checks
-│           ├── Category.jsx     # Browse category with horizontal filters
-│           ├── PlantDetail.jsx  # Single plant detail view with stock status
-│           ├── Cart.jsx         # Shopping cart
-│           ├── Checkout.jsx     # Checkout form with dynamic GST
-│           ├── Payment.jsx      # Payment selection & order placement
-│           ├── Orders.jsx       # User's order history
-│           ├── Wishlist.jsx     # User's wishlist
-│           ├── Account.jsx      # User profile page
-│           ├── Guide.jsx        # Plant care guide
-│           ├── About.jsx        # About us page
-│           ├── Contact.jsx      # Contact form page
-│           ├── Login.jsx        # Login page
-│           ├── Register.jsx     # Registration page
-│           ├── PrivacyPolicy.jsx # Expanded privacy policy
-│           ├── TermsConditions.jsx # Expanded terms of service
-│           ├── FAQ.jsx          # Animated support FAQ accordion
-│           └── admin/
-│               ├── AdminDashboard.jsx  # Analytics overview with alert bell
-│               ├── ManagePlants.jsx    # Internal-scroll plant CRUD modal
-│               ├── ManageUsers.jsx     # User role management
-│               ├── ManageOrders.jsx    # Order tracking & invoice details
-│               └── ManageTax.jsx       # GST percentage configuration
-│
-│── server/                      # Node.js / Express backend
-│   ├── index.js                 # Server entry — express, DB connection, routes
-│   ├── seeder.js                # CLI script to seed plants database
-│   ├── package.json
-│   ├── models/
-│   │   ├── User.js              # User schema with hashed passwords
-│   │   ├── Plant.js             # Plant schema with stock attribute
-│   │   ├── Order.js             # Order schema
-│   │   ├── Tax.js               # GST configuration schema
-│   │   └── Wishlist.js          # Wishlist schema
-│   ├── controllers/
-│   │   ├── authController.js    # Bcrypt authentication
-│   │   ├── plantController.js   # Plant CRUD with stock parameters
-│   │   ├── orderController.js   # Two-pass stock check order creation
-│   │   ├── wishlistController.js # Wishlist updates
-│   │   ├── userController.js    # User updates
-│   │   └── taxController.js     # GST rate controllers
-│   └── routes/
-│       ├── auth.js              # /api/auth
-│       ├── plants.js            # /api/plants
-│       ├── orders.js            # /api/orders
-│       ├── wishlist.js          # /api/wishlist
-│       ├── users.js             # /api/users
-│       └── tax.js               # /api/tax
-│
-└── data/                        # Seed data (JSON)
-    ├── plants.json              # Seed data containing stock counts
-    └── users.json               # Seed users containing admin role
+│       │   ├── AdminRoute.jsx
+│       │   ├── AdminSidenav.jsx
+│       │   ├── Footer.jsx
+│       │   ├── InvoiceModal.jsx
+│       │   ├── Navbar.jsx
+│       │   ├── PrivateRoute.jsx
+│       │   ├── SalesChart.jsx
+│       │   └── ScrollToTop.jsx
+│       ├── context/
+│       │   ├── AuthContext.jsx
+│       │   ├── CartContext.jsx
+│       │   ├── ModalContext.jsx
+│       │   └── contexts.js
+│       ├── layouts/
+│       │   └── AdminLayout.jsx
+│       ├── pages/
+│       │   ├── About.jsx
+│       │   ├── Account.jsx
+│       │   ├── Cart.jsx
+│       │   ├── Category.jsx
+│       │   ├── Checkout.jsx
+│       │   ├── Contact.jsx
+│       │   ├── FAQ.jsx
+│       │   ├── Guide.jsx
+│       │   ├── Home.jsx
+│       │   ├── Login.jsx
+│       │   ├── NotFound.jsx
+│       │   ├── Orders.jsx
+│       │   ├── Payment.jsx
+│       │   ├── PlantDetail.jsx
+│       │   ├── PrivacyPolicy.jsx
+│       │   ├── Register.jsx
+│       │   ├── Settings.jsx
+│       │   ├── TermsConditions.jsx
+│       │   ├── Wishlist.jsx
+│       │   └── admin/
+│       │       ├── AdminDashboard.jsx
+│       │       ├── ManageCoupons.jsx
+│       │       ├── ManageOrders.jsx
+│       │       ├── ManagePlants.jsx
+│       │       ├── ManageSupport.jsx
+│       │       ├── ManageTax.jsx
+│       │       └── ManageUsers.jsx
+│       └── utils/
+│           ├── api.js
+│           └── invoicePdf.js
+└── server/
+    ├── .env.example
+    ├── index.js
+    ├── package.json
+    ├── seeder.js
+    ├── controllers/
+    │   ├── authController.js
+    │   ├── couponController.js
+    │   ├── orderController.js
+    │   ├── plantController.js
+    │   ├── supportController.js
+    │   ├── taxController.js
+    │   ├── userController.js
+    │   └── wishlistController.js
+    ├── middleware/
+    │   ├── authMiddleware.js
+    │   └── rateLimit.js
+    ├── models/
+    │   ├── ContactMessage.js
+    │   ├── Coupon.js
+    │   ├── Order.js
+    │   ├── Plant.js
+    │   ├── Subscriber.js
+    │   ├── Tax.js
+    │   ├── User.js
+    │   └── Wishlist.js
+    ├── routes/
+    │   ├── auth.js
+    │   ├── coupons.js
+    │   ├── orders.js
+    │   ├── plants.js
+    │   ├── support.js
+    │   ├── tax.js
+    │   ├── users.js
+    │   └── wishlist.js
+    ├── tests/
+    │   └── api.test.js
+    └── utils/
+        └── token.js
 ```
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
+- **Node.js** (v20.12+ or v22+ recommended for built-in `process.loadEnvFile` and `node --test`)
+- **MongoDB** (local `mongod` service or MongoDB Atlas connection string)
 
-Make sure you have the following installed:
-
-- [Node.js](https://nodejs.org/) (v18 or higher recommended)
-- [MongoDB](https://www.mongodb.com/try/download/community) (running locally on port 27017)
-- npm (bundled with Node.js)
-
-### Installation
-
-**1. Clone the repository**
+### 1. Install Dependencies
 ```bash
-git clone <your-repo-url>
-cd Plant-Nursery
-```
-
-**2. Install server dependencies**
-```bash
+# Install backend dependencies
 cd server
 npm install
-```
 
-**3. Install client dependencies**
-```bash
+# Install frontend dependencies
 cd ../client
 npm install
 ```
 
-### Running the App
-
-You need to start **both** the backend and frontend servers simultaneously.
-
-**Start the backend server** (from the `server/` directory):
+### 2. Configure Environment
+Copy the example environment file in `server/` and configure your values:
 ```bash
+cd server
+cp .env.example .env
+```
+
+### 3. Run Development Servers
+In two separate terminals:
+
+```bash
+# Terminal 1 — Start Express API (http://localhost:5000)
+cd server
 npm start
 ```
-> Server runs at `http://localhost:5000`
 
-**Start the frontend dev server** (from the `client/` directory):
 ```bash
+# Terminal 2 — Start Vite Dev Server (http://localhost:5173)
+cd client
 npm run dev
 ```
-> App runs at `http://localhost:5173` (or next available port)
 
-Vite is configured to proxy all `/api` requests to `http://localhost:5000`, bypassing CORS.
+---
 
-### Seeding the Database
+## Environment Variables
 
-To populate MongoDB with initial plant and user data (now with configured starting stock):
+Defined in `server/.env.example`:
+
+| Variable | Default (Dev) | Description |
+| :--- | :--- | :--- |
+| `PORT` | `5000` | Express HTTP server port |
+| `MONGODB_URI` | `mongodb://localhost:27017/plant-nursery` | MongoDB connection URI |
+| `JWT_SECRET` | *(dev fallback only)* | HMAC-SHA256 signing secret (**required in `production`**, minimum 16 characters) |
+| `NODE_ENV` | `development` | Runtime environment (`development` or `production`) |
+
+---
+
+## Database Seeding
+
+Seed initial plants and the admin account from `data/plants.json` and `data/users.json`:
 
 ```bash
-# From the server/ directory
+cd server
 
 # Import seed data
 npm run seed
@@ -216,106 +233,103 @@ npm run seed
 npm run seed:destroy
 ```
 
----
-
-## 🔌 API Reference
-
-### Auth — `/api/auth`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/auth/register` | Register a new user (with Bcrypt hashing) |
-| `POST` | `/api/auth/login` | Login (password comparison check) |
-| `GET` | `/api/auth` | Get all users |
-| `PUT` | `/api/auth/:id` | Update user by ID |
-| `DELETE` | `/api/auth/:id` | Delete user by ID |
-
-### Plants — `/api/plants`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/plants` | Get all plants |
-| `GET` | `/api/plants/category/:category` | Get plants by category |
-| `GET` | `/api/plants/:id` | Get single plant by ID |
-| `POST` | `/api/plants` | Create a new plant with stock parameters |
-| `PUT` | `/api/plants/:id` | Update plant properties (including stock adjustments) |
-| `DELETE` | `/api/plants/:id` | Delete plant by ID |
-
-### Orders — `/api/orders`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/orders` | Create order (with stock validations and deductions) |
-| `GET` | `/api/orders` | Get all orders (admin console) |
-| `GET` | `/api/orders/:userId` | Get orders by user ID |
-| `PUT` | `/api/orders/:id/cancel` | Cancel order (restores plant stock levels) |
-| `PUT` | `/api/orders/:id/status` | Update order status (locks on Delivered/Cancelled) |
-
-### GST Settings — `/api/tax`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/tax` | Fetch current active GST tax rate |
-| `PUT` | `/api/tax` | Update global GST tax rate settings |
+- Seeded admin account in `data/users.json`:
+  - **Email**: `admin@greenthumb.com`
+  - **Username**: `admin_001`
 
 ---
 
-## 🛡️ Admin Panel
+## Testing & Verification
 
-The admin panel lives under `/admin` and uses a separate sidebar layout (`AdminLayout`). The navbar and footer are hidden on admin routes.
+Run automated checks across backend and frontend:
 
-**Default admin credentials:**
-```
-Email:    admin@example.com
-Password: adminPassword
+```bash
+# Backend unit & controller tests (node:test)
+cd server
+npm test
+
+# Frontend linting & production bundle
+cd ../client
+npm run lint
+npm run build
 ```
 
 ---
 
-## 🗃️ Data Models
+## API Reference
 
-### User
-| Field | Type | Notes |
-|-------|------|-------|
-| `fullname` | String | Required |
-| `email` | String | Required, unique |
-| `username` | String | Required, unique |
-| `password` | String | Required (hased securely using bcryptjs) |
-| `phone` | String | Optional |
-| `address` | Object | `street, city, state, zip, country` |
-| `isAdmin` | Boolean | Default: `false` |
+All protected routes require `Authorization: Bearer <token>`. Admin routes additionally require `isAdmin: true`.
 
-### Plant
-| Field | Type | Notes |
-|-------|------|-------|
-| `name` | String | Required |
-| `category` | String | `Indoor`, `Outdoor`, `Herbs & Vegetables`, `Flowers` |
-| `price` | Number | Required |
-| `stock` | Number | Inventory count (default: 50) |
-| `image` | String | URL, required |
-| `careDifficulty` | String | `Easy`, `Medium`, `Hard` |
-| `description` | String | Optional |
+### Auth (`/api/auth`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Public (Rate-Limited) | Register a new customer account |
+| `POST` | `/api/auth/login` | Public (Rate-Limited) | Authenticate user and issue JWT |
+| `GET` | `/api/auth` | Admin | List all user accounts |
+| `PUT` | `/api/auth/:id` | Private | Update user profile details |
+| `DELETE` | `/api/auth/:id` | Private | Delete user account |
 
-### GST Tax Settings
-| Field | Type | Notes |
-|-------|------|-------|
-| `rate` | Number | Percentage value (default: 5) |
+### Users (`/api/users`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/users/:id` | Private | Get user profile |
+| `PUT` | `/api/users/:id` | Private | Update user profile |
+| `PUT` | `/api/users/:id/password` | Private | Change user password |
+
+### Plants (`/api/plants`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/plants` | Public | List plants (supports `category`, `difficulty`, `inStock`, `search`, `page`, `limit`) |
+| `GET` | `/api/plants/category/:category` | Public | List plants in a category |
+| `GET` | `/api/plants/:id` | Public | Get single plant details and reviews |
+| `POST` | `/api/plants/:id/reviews` | Private | Submit or update a plant rating & review |
+| `POST` | `/api/plants` | Admin | Add a new plant |
+| `PUT` | `/api/plants/:id` | Admin | Update plant details or stock |
+| `DELETE` | `/api/plants/:id` | Admin | Remove a plant |
+
+### Orders (`/api/orders`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/orders` | Private | Create order (atomic stock check, promo coupon, dynamic GST, COD handling fee) |
+| `GET` | `/api/orders` | Admin | List all orders (supports `page`, `limit`) |
+| `GET` | `/api/orders/:userId` | Private | List orders for a specific user |
+| `PUT` | `/api/orders/:id/cancel` | Private | Cancel order, restore stock, and mark Prepaid orders `Refunded` |
+| `PUT` | `/api/orders/:id/status` | Admin | Advance order status (`Confirmed → Processing → Shipped → Delivered`) |
+
+### Coupons (`/api/coupons`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/coupons/validate` | Private | Validate promo code against cart subtotal |
+| `GET` | `/api/coupons` | Admin | List all promo coupons |
+| `POST` | `/api/coupons` | Admin | Create a new promo coupon |
+| `PUT` | `/api/coupons/:id` | Admin | Update or toggle coupon status |
+| `DELETE` | `/api/coupons/:id` | Admin | Delete a promo coupon |
+
+### Wishlist, Tax & Support
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/wishlist/:userId` | Private | Get user wishlist items |
+| `POST` | `/api/wishlist` | Private | Add plant to wishlist |
+| `DELETE` | `/api/wishlist` | Private | Remove plant from wishlist |
+| `GET` | `/api/tax` | Public | Fetch active GST configuration |
+| `PUT` | `/api/tax` | Admin | Update global GST percentage |
+| `POST` | `/api/support/contact` | Public (Rate-Limited) | Submit customer support inquiry |
+| `POST` | `/api/support/subscribe` | Public (Rate-Limited) | Subscribe to nursery newsletter |
+| `GET` | `/api/support/messages` | Admin | List customer inquiries |
+| `PATCH` | `/api/support/messages/:id` | Admin | Update inquiry status (`New` / `Resolved`) |
+| `DELETE` | `/api/support/messages/:id` | Admin | Delete customer inquiry |
+| `GET` | `/api/support/subscribers` | Admin | List newsletter subscribers |
+| `DELETE` | `/api/support/subscribers/:id` | Admin | Remove subscriber |
 
 ---
 
-## ⚙️ Environment Variables
+## Future Enhancements
 
-The server reads the following environment variables:
+The following capabilities are planned for future production releases:
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | `5000` | Port for the Express server |
-| `MONGODB_URI` | `mongodb://localhost:27017/plant-nursery` | MongoDB connection string |
-
----
-
-## ⚠️ Known Limitations & Disclaimers
-
-1. **No JWT authentication** — Sessions rely on `localStorage` only. For production, transition to secure HTTP-only cookies and JWT tokens.
-2. **Hardcoded admin credentials** — The admin account bypasses database storage in `authController.js`. It should be stored as a hashed seed record in the database instead.
-3. **No input validation library** — Validation is checked manually in controller bodies. Use a library like `express-validator` or `zod` for robustness.
+1. **Real-Time Payment Gateway Integration**
+   - Integrate **Razorpay** or **Stripe** checkout sessions with cryptographic signature and webhook verification for real online card/UPI settlements and automated refund workflows.
+2. **Self-Service Password Reset Flow**
+   - Add email-based password recovery using expiring verification tokens or OTP delivery via SMTP/transactional email providers (e.g., Nodemailer / Resend).
+3. **Direct Image Upload Pipeline**
+   - Support drag-and-drop botanical photo uploads in the Admin Panel via **Multer** backed by cloud object storage (**Cloudinary** or **AWS S3**) instead of manual image URL entry.
