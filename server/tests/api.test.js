@@ -8,6 +8,9 @@ const Plant = require('../models/Plant');
 const Tax = require('../models/Tax');
 const Coupon = require('../models/Coupon');
 const orderController = require('../controllers/orderController');
+const plantController = require('../controllers/plantController');
+const financeController = require('../controllers/financeController');
+const { calculateProfitAndLoss } = require('../utils/profitCalculator');
 const couponController = require('../controllers/couponController');
 const supportController = require('../controllers/supportController');
 
@@ -155,7 +158,7 @@ describe('Order Status Transition & COD Payment Rules', () => {
 
 describe('Order Creation, Stock Rollback & Coupon Calculation', () => {
   it('calculates coupon discount, GST, and COD fee accurately', async () => {
-    const plantDoc = { _id: 'p1', name: 'Tulsi', category: 'Herbs & Vegetables', price: 200, stock: 10, image: 'img' };
+    const plantDoc = { _id: 'p1', name: 'Tulsi', category: 'Herbs & Vegetables', price: 200, costPrice: 110, stock: 10, image: 'img' };
     Plant.findById = async () => plantDoc;
     Plant.findOneAndUpdate = async () => ({ ...plantDoc, stock: 8 });
     Tax.findOne = async () => ({ rate: 10 });
@@ -205,6 +208,7 @@ describe('Order Creation, Stock Rollback & Coupon Calculation', () => {
       assert.equal(savedOrder.codFee, 50);
       assert.equal(savedOrder.totalAmount, 446); // 360 + 36 + 50
       assert.equal(savedOrder.paymentStatus, 'Pending');
+      assert.equal(savedOrder.items[0].costPrice, 110);
     } finally {
       Order.prototype.save = origSave;
     }
@@ -243,6 +247,25 @@ describe('Coupon & Support Input Validation', () => {
     assert.match(res.body.message, /Minimum order/);
   });
 
+  it('lists active non-expired coupons with public fields only', async () => {
+    const origFind = Coupon.find;
+    Coupon.find = () => ({
+      select: () => ({
+        sort: async () => [{ code: 'GREEN10', discountPercent: 10, minOrderAmount: 200, expiresAt: null }],
+      }),
+    });
+
+    try {
+      const res = makeRes();
+      await couponController.getActiveCoupons({}, res);
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.length, 1);
+      assert.equal(res.body[0].code, 'GREEN10');
+    } finally {
+      Coupon.find = origFind;
+    }
+  });
+
   it('rejects short contact messages cleanly', async () => {
     const res = makeRes();
     await supportController.submitContactMessage(
@@ -250,5 +273,122 @@ describe('Coupon & Support Input Validation', () => {
       res
     );
     assert.equal(res.statusCode, 400);
+  });
+});
+
+describe('Plant Cost Price Privacy & Validation', () => {
+  it('hides costPrice from public plant requests and includes it for admins', async () => {
+    const origFind = Plant.find;
+    Plant.find = () => ({
+      sort: async () => [{ _id: 'p1', name: 'Tulsi', price: 200, costPrice: 110 }],
+    });
+
+    try {
+      const publicRes = makeRes();
+      await plantController.getPlants({ query: {} }, publicRes);
+      assert.equal(publicRes.statusCode, 200);
+      assert.equal(publicRes.body[0].costPrice, undefined);
+
+      const adminRes = makeRes();
+      await plantController.getPlants({ query: {}, user: { isAdmin: true } }, adminRes);
+      assert.equal(adminRes.statusCode, 200);
+      assert.equal(adminRes.body[0].costPrice, 110);
+    } finally {
+      Plant.find = origFind;
+    }
+  });
+
+  it('rejects negative costPrice when creating a plant', async () => {
+    const res = makeRes();
+    await plantController.createPlant(
+      { body: { name: 'Fern', category: 'Indoor', price: 250, costPrice: -10, image: 'https://x.com/a.jpg', careDifficulty: 'Easy' } },
+      res
+    );
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.message, /Cost price/);
+  });
+});
+
+describe('Profit & Loss Calculator & Expense Validation', () => {
+  it('calculates net profit accurately after COGS, discounts, and operating expenses (excluding GST)', () => {
+    const now = new Date('2026-12-15T10:00:00Z');
+    const plants = [
+      { _id: 'p1', name: 'Tulsi', price: 200, costPrice: 100 },
+      { _id: 'p2', name: 'Neem', price: 500, costPrice: 0 },
+    ];
+    const orders = [
+      {
+        orderStatus: 'Delivered',
+        orderDate: new Date('2026-12-10T10:00:00Z'),
+        subtotal: 400,
+        discountAmount: 40,
+        taxAmount: 18,
+        codFee: 50,
+        totalAmount: 428,
+        items: [{ plant: { _id: 'p1', name: 'Tulsi', costPrice: 100 }, name: 'Tulsi', price: 200, costPrice: 100, quantity: 2 }],
+      },
+      {
+        orderStatus: 'Cancelled',
+        orderDate: new Date('2026-12-11T10:00:00Z'),
+        subtotal: 500,
+        discountAmount: 0,
+        taxAmount: 25,
+        codFee: 0,
+        totalAmount: 525,
+        items: [{ plant: 'p2', name: 'Neem', price: 500, costPrice: 250, quantity: 1 }],
+      },
+    ];
+    const expenses = [
+      { title: 'Packaging', category: 'Packaging & Shipping', amount: 80, expenseDate: new Date('2026-12-12T10:00:00Z') },
+    ];
+
+    const report = calculateProfitAndLoss({ orders, expenses, plants, now });
+    // Net revenue (excl GST) = (400 - 40) + 50 = 410
+    // COGS = 100 * 2 = 200 -> Gross Profit = 210
+    // Operating expenses = 80 -> Net Profit = 130
+    assert.equal(report.summary.status, 'Profit');
+    assert.equal(report.summary.netRevenueExclTax, 410);
+    assert.equal(report.summary.productCostCOGS, 200);
+    assert.equal(report.summary.grossProfit, 210);
+    assert.equal(report.summary.operatingExpenses, 80);
+    assert.equal(report.summary.netProfit, 130);
+    assert.equal(report.summary.taxCollected, 18);
+    assert.equal(report.catalogAlerts.missingCostCount, 1);
+  });
+
+  it('identifies a net loss when costs exceed revenue', () => {
+    const orders = [
+      {
+        orderStatus: 'Delivered',
+        orderDate: new Date('2026-12-10T10:00:00Z'),
+        subtotal: 300,
+        discountAmount: 0,
+        taxAmount: 15,
+        codFee: 0,
+        totalAmount: 315,
+        items: [{ plant: 'p1', name: 'Tulsi', price: 300, costPrice: 200, quantity: 1 }],
+      },
+    ];
+    const expenses = [
+      { title: 'Rent', category: 'Rent & Utilities', amount: 250, expenseDate: new Date('2026-12-11T10:00:00Z') },
+    ];
+
+    const report = calculateProfitAndLoss({ orders, expenses, plants: [] });
+    assert.equal(report.summary.status, 'Loss');
+    assert.equal(report.summary.netProfit, -150);
+  });
+
+  it('rejects invalid expense inputs', async () => {
+    const res1 = makeRes();
+    await financeController.createExpense({ body: { title: '', amount: 100 } }, res1);
+    assert.equal(res1.statusCode, 400);
+
+    const res2 = makeRes();
+    await financeController.createExpense({ body: { title: 'Rent', amount: 0, category: 'Rent & Utilities' } }, res2);
+    assert.equal(res2.statusCode, 400);
+
+    const res3 = makeRes();
+    await financeController.createExpense({ body: { title: 'Rent', amount: 500, category: 'InvalidCategory' } }, res3);
+    assert.equal(res3.statusCode, 400);
   });
 });

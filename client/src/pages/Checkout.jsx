@@ -3,6 +3,7 @@ import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { ArrowLeft, User, Mail, Phone, Home, CheckCircle2, ChevronRight } from 'lucide-react';
 import { useAuth, useCart, useModal } from '../context/contexts';
 import { apiFetch, EMAIL_REGEX, PLANT_FALLBACK_IMAGE } from '../utils/api';
+import PromoCodeBox from '../components/PromoCodeBox';
 
 const Checkout = () => {
   const { cartItems, appliedCoupon, syncCartWithServer } = useCart();
@@ -442,6 +443,9 @@ const Checkout = () => {
 
             <div className="border-t border-base-300 my-4"></div>
 
+            {/* Promo Coupon Details & Input */}
+            <PromoCodeBox cartTotal={cartTotal} />
+
             <div className="space-y-3.5 text-sm text-base-content/85">
               <div className="flex justify-between">
                 <span>Subtotal</span>
@@ -449,7 +453,7 @@ const Checkout = () => {
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-500 font-semibold">
-                  <span>Promo ({appliedCoupon.code})</span>
+                  <span>({appliedCoupon.code} • {appliedCoupon.discountPercent}% OFF)</span>
                   <span>-₹{discountAmount.toFixed(2)}</span>
                 </div>
               )}

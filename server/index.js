@@ -23,6 +23,7 @@ const userRoutes = require('./routes/users');
 const taxRoutes = require('./routes/tax');
 const supportRoutes = require('./routes/support');
 const couponRoutes = require('./routes/coupons');
+const financeRoutes = require('./routes/finance');
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -51,6 +52,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/tax', taxRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/coupons', couponRoutes);
+app.use('/api/finance', financeRoutes);
 
 app.get('/', (req, res) => {
   res.send('Plant Nursery Server is Running!');

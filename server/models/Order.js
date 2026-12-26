@@ -17,6 +17,7 @@ const orderSchema = new mongoose.Schema({
       image: { type: String },
       category: { type: String },
       price: { type: Number },
+      costPrice: { type: Number },
       quantity: {
         type: Number,
         required: true,

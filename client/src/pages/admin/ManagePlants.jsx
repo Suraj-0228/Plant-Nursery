@@ -17,6 +17,7 @@ const EMPTY_PLANT = {
   name: '',
   category: 'Indoor',
   price: '',
+  costPrice: '',
   description: '',
   image: '',
   careDifficulty: 'Easy',
@@ -49,6 +50,16 @@ const ManagePlants = () => {
       err.price = 'Price is required';
     } else if (Number(plantData.price) <= 0) {
       err.price = 'Price must be a positive value';
+    }
+    if (
+      plantData.costPrice === undefined ||
+      plantData.costPrice === null ||
+      plantData.costPrice === '' ||
+      isNaN(plantData.costPrice)
+    ) {
+      err.costPrice = 'Cost price is required';
+    } else if (Number(plantData.costPrice) < 0) {
+      err.costPrice = 'Cost price must be 0 or greater';
     }
     if (plantData.stock === undefined || plantData.stock === null || plantData.stock === '' || isNaN(plantData.stock)) {
       err.stock = 'Stock level is required';
@@ -113,6 +124,7 @@ const ManagePlants = () => {
     setErrors({});
     setCurrentPlant({
       ...plant,
+      costPrice: plant.costPrice ?? 0,
       careInstructions: { ...EMPTY_CARE, ...(plant.careInstructions || {}) },
     });
     setShowEditModal(true);
@@ -158,6 +170,7 @@ const ManagePlants = () => {
         body: JSON.stringify({
           ...newPlant,
           price: Number(newPlant.price),
+          costPrice: Number(newPlant.costPrice || 0),
           stock: Number(newPlant.stock),
         }),
       });
@@ -193,6 +206,7 @@ const ManagePlants = () => {
         body: JSON.stringify({
           ...currentPlant,
           price: Number(currentPlant.price),
+          costPrice: Number(currentPlant.costPrice || 0),
           stock: Number(currentPlant.stock),
         }),
       });
@@ -299,7 +313,9 @@ const ManagePlants = () => {
                   <th className="py-4">No.</th>
                   <th>Plant</th>
                   <th>Category</th>
-                  <th>Price</th>
+                  <th>Selling Price</th>
+                  <th>Cost Price</th>
+                  <th>Unit Profit</th>
                   <th>Stock</th>
                   <th>Difficulty</th>
                   <th className="text-right">Actions</th>
@@ -311,6 +327,10 @@ const ManagePlants = () => {
                   .map((plant, index) => {
                     const globalIndex = (currentPage - 1) * plantsPerPage + index;
                     const stockVal = plant.stock ?? 50;
+                    const costVal = Number(plant.costPrice || 0);
+                    const hasCost = costVal > 0;
+                    const unitProfit = plant.price - costVal;
+                    const marginPct = plant.price > 0 ? (unitProfit / plant.price) * 100 : 0;
                     return (
                       <tr key={plant._id} className="hover:bg-primary/5 transition-colors duration-200 text-sm">
                         <td className="py-4 font-bold text-base-content/50">{globalIndex + 1}</td>
@@ -337,6 +357,32 @@ const ManagePlants = () => {
                           </span>
                         </td>
                         <td className="font-bold text-base-content font-heading text-base">₹{plant.price.toFixed(2)}</td>
+                        <td className="font-semibold text-base-content/80">
+                          {hasCost ? (
+                            `₹${costVal.toFixed(2)}`
+                          ) : (
+                            <span className="badge bg-amber-500/15 text-amber-400 border-none text-xs font-semibold">
+                              Not set
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {!hasCost ? (
+                            <span className="text-xs text-base-content/50">—</span>
+                          ) : (
+                            <span
+                              className={`badge border-none font-bold text-xs px-2.5 py-1.5 rounded-lg ${
+                                unitProfit > 0
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : unitProfit < 0
+                                  ? 'bg-error/15 text-error'
+                                  : 'bg-amber-500/15 text-amber-400'
+                              }`}
+                            >
+                              {unitProfit >= 0 ? '+' : '-'}₹{Math.abs(unitProfit).toFixed(2)} ({marginPct.toFixed(0)}%)
+                            </span>
+                          )}
+                        </td>
                         <td>
                           <span
                             className={`font-semibold ${
@@ -497,18 +543,18 @@ const ManagePlants = () => {
                   </div>
                 </div>
 
-                {/* Price & Stock */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Selling Price, Cost Price & Stock */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="form-control w-full space-y-2">
-                    <label className="text-sm font-semibold text-base-content/85 ml-1">Price (INR)</label>
+                    <label className="text-sm font-semibold text-base-content/85 ml-1">Selling Price (INR)</label>
                     <div className="relative">
-                      <IndianRupee className="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-base-content/40" />
+                      <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-base-content/40" />
                       <input
                         type="number"
                         min="1"
                         step="0.01"
-                        placeholder="Price"
-                        className={`input input-bordered w-full pl-12 pr-4 rounded-xl glass-input text-sm h-11 mt-1 ${errors.price ? 'border-error/60 focus:border-error' : ''}`}
+                        placeholder="Selling price"
+                        className={`input input-bordered w-full pl-10 pr-3 rounded-xl glass-input text-sm h-11 mt-1 ${errors.price ? 'border-error/60 focus:border-error' : ''}`}
                         value={activeFormPlant.price}
                         onChange={(e) => updateActiveForm({ price: e.target.value })}
                       />
@@ -517,14 +563,31 @@ const ManagePlants = () => {
                   </div>
 
                   <div className="form-control w-full space-y-2">
+                    <label className="text-sm font-semibold text-base-content/85 ml-1">Cost Price (INR)</label>
+                    <div className="relative">
+                      <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-base-content/40" />
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Cost per unit"
+                        className={`input input-bordered w-full pl-10 pr-3 rounded-xl glass-input text-sm h-11 mt-1 ${errors.costPrice ? 'border-error/60 focus:border-error' : ''}`}
+                        value={activeFormPlant.costPrice ?? ''}
+                        onChange={(e) => updateActiveForm({ costPrice: e.target.value })}
+                      />
+                    </div>
+                    {errors.costPrice && <span className="text-error text-xs ml-1 block">{errors.costPrice}</span>}
+                  </div>
+
+                  <div className="form-control w-full space-y-2">
                     <label className="text-sm font-semibold text-base-content/85 ml-1">Inventory Stock</label>
                     <div className="relative">
-                      <LayoutGrid className="absolute left-4 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-base-content/40" />
+                      <LayoutGrid className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-base-content/40" />
                       <input
                         type="number"
                         min="0"
                         placeholder="Stock quantity"
-                        className={`input input-bordered w-full pl-12 pr-4 rounded-xl glass-input text-sm h-11 mt-1 ${errors.stock ? 'border-error/60 focus:border-error' : ''}`}
+                        className={`input input-bordered w-full pl-10 pr-3 rounded-xl glass-input text-sm h-11 mt-1 ${errors.stock ? 'border-error/60 focus:border-error' : ''}`}
                         value={activeFormPlant.stock}
                         onChange={(e) => updateActiveForm({ stock: e.target.value })}
                       />
@@ -532,6 +595,38 @@ const ManagePlants = () => {
                     {errors.stock && <span className="text-error text-xs ml-1 block">{errors.stock}</span>}
                   </div>
                 </div>
+
+                {/* Live Unit Margin Preview */}
+                {(() => {
+                  const sp = Number(activeFormPlant.price || 0);
+                  const cp = Number(activeFormPlant.costPrice || 0);
+                  if (sp <= 0) return null;
+                  const unitProfit = sp - cp;
+                  const marginPct = (unitProfit / sp) * 100;
+                  const isLoss = cp > 0 && unitProfit < 0;
+                  const isZero = cp > 0 && unitProfit === 0;
+                  return (
+                    <div
+                      className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                        isLoss
+                          ? 'bg-error/10 border-error/30 text-error'
+                          : isZero
+                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                          : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                      }`}
+                    >
+                      <span className="font-semibold">
+                        {cp <= 0
+                          ? 'Enter unit cost price to track true product profit.'
+                          : isLoss
+                          ? `Loss Alert: Selling below cost by ₹${Math.abs(unitProfit).toFixed(2)} per unit`
+                          : isZero
+                          ? 'Break-Even: Selling price equals cost price (0% margin)'
+                          : `Estimated Unit Profit: +₹${unitProfit.toFixed(2)} (${marginPct.toFixed(1)}% margin)`}
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 {/* Image URL */}
                 <div className="form-control w-full space-y-2">

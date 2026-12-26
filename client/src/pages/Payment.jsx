@@ -3,6 +3,7 @@ import { useLocation, useNavigate, Link, Navigate } from 'react-router-dom';
 import { CreditCard, Wallet, Package, ArrowLeft, CheckCircle2, ShoppingBag } from 'lucide-react';
 import { useAuth, useCart, useModal } from '../context/contexts';
 import { apiFetch, PLANT_FALLBACK_IMAGE } from '../utils/api';
+import PromoCodeBox from '../components/PromoCodeBox';
 import qrScannerImg from '../assets/QR Scanner.jpg';
 
 const COD_HANDLING_FEE = 50;
@@ -480,6 +481,9 @@ const Payment = () => {
 
             <div className="border-t border-base-300 my-4"></div>
 
+            {/* Promo Coupon Details & Input */}
+            <PromoCodeBox cartTotal={cartTotal} />
+
             <div className="space-y-3.5 text-sm text-base-content/85">
               <div className="flex justify-between">
                 <span>Subtotal</span>
@@ -487,7 +491,7 @@ const Payment = () => {
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-500 font-semibold">
-                  <span>Promo ({appliedCoupon.code})</span>
+                  <span>Promo ({appliedCoupon.code} • {appliedCoupon.discountPercent}% OFF)</span>
                   <span>-₹{discountAmount.toFixed(2)}</span>
                 </div>
               )}

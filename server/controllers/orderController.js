@@ -2,6 +2,7 @@ const Order = require('../models/Order');
 const Plant = require('../models/Plant');
 const Tax = require('../models/Tax');
 const Coupon = require('../models/Coupon');
+const { isCouponExpired } = require('./couponController');
 const { isSelfOrAdmin } = require('../middleware/authMiddleware');
 
 const COD_HANDLING_FEE = 50;
@@ -49,6 +50,7 @@ exports.createOrder = async (req, res) => {
         image: plant.image,
         category: plant.category,
         price: plant.price,
+        costPrice: Number(plant.costPrice || 0),
         quantity: qty,
       });
       subtotal += plant.price * qty;
@@ -63,10 +65,10 @@ exports.createOrder = async (req, res) => {
       const normalizedCode = String(couponCode).trim().toUpperCase();
       appliedCoupon = await Coupon.findOne({ code: normalizedCode });
 
-      if (!appliedCoupon || !appliedCoupon.isActive) {
+      if (!appliedCoupon || appliedCoupon.isActive === false) {
         return res.status(400).json({ success: false, error: `Coupon "${normalizedCode}" is invalid or inactive` });
       }
-      if (appliedCoupon.expiresAt && new Date(appliedCoupon.expiresAt) < new Date()) {
+      if (isCouponExpired(appliedCoupon)) {
         return res.status(400).json({ success: false, error: `Coupon "${normalizedCode}" has expired` });
       }
       if (subtotalRounded < (appliedCoupon.minOrderAmount || 0)) {
@@ -143,6 +145,23 @@ exports.createOrder = async (req, res) => {
   }
 };
 
+const sanitizeCustomerOrder = (order, includeCost) => {
+  const obj = order && typeof order.toObject === 'function' ? order.toObject() : { ...order };
+  if (!includeCost && Array.isArray(obj.items)) {
+    obj.items = obj.items.map((item) => {
+      const nextItem = { ...item };
+      delete nextItem.costPrice;
+      if (nextItem.plant && typeof nextItem.plant === 'object') {
+        const nextPlant = { ...nextItem.plant };
+        delete nextPlant.costPrice;
+        nextItem.plant = nextPlant;
+      }
+      return nextItem;
+    });
+  }
+  return obj;
+};
+
 // Get all orders for a user (supports optional ?page=&limit=)
 exports.getOrders = async (req, res) => {
   try {
@@ -150,6 +169,7 @@ exports.getOrders = async (req, res) => {
       return res.status(403).json({ success: false, error: 'Not authorized to view these orders' });
     }
 
+    const includeCost = Boolean(req.user?.isAdmin);
     const query = { user: req.params.userId };
     const page = Number.parseInt(req.query.page, 10);
     const limit = Number.parseInt(req.query.limit, 10);
@@ -163,13 +183,13 @@ exports.getOrders = async (req, res) => {
         .limit(limit);
       res.setHeader('X-Total-Count', String(totalCount));
       res.setHeader('X-Total-Pages', String(Math.ceil(totalCount / limit)));
-      return res.status(200).json({ success: true, data: orders });
+      return res.status(200).json({ success: true, data: orders.map((o) => sanitizeCustomerOrder(o, includeCost)) });
     }
 
     const orders = await Order.find(query)
       .populate('items.plant')
       .sort({ orderDate: -1 });
-    res.status(200).json({ success: true, data: orders });
+    res.status(200).json({ success: true, data: orders.map((o) => sanitizeCustomerOrder(o, includeCost)) });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }

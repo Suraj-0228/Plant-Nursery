@@ -12,6 +12,9 @@ import {
   ArrowRight,
   PackageCheck,
   Plus,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
 } from 'lucide-react';
 import SalesChart from '../../components/SalesChart';
 import { useModal } from '../../context/contexts';
@@ -23,6 +26,7 @@ const AdminDashboard = () => {
   const [plants, setPlants] = useState([]);
   const [users, setUsers] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [financeReport, setFinanceReport] = useState(null);
   const [openInquiriesCount, setOpenInquiriesCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -35,15 +39,17 @@ const AdminDashboard = () => {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
-      const [plantsRes, usersRes, ordersRes, msgsRes] = await Promise.all([
+      const [plantsRes, usersRes, ordersRes, msgsRes, financeRes] = await Promise.all([
         apiFetch('/api/plants'),
         apiFetch('/api/auth'),
         apiFetch('/api/orders'),
         apiFetch('/api/support/messages').catch(() => []),
+        apiFetch('/api/finance/summary?scope=delivered').catch(() => null),
       ]);
       setPlants(Array.isArray(plantsRes) ? plantsRes : []);
       setUsers(Array.isArray(usersRes) ? usersRes : []);
       setOrders(Array.isArray(ordersRes?.data) ? ordersRes.data : []);
+      setFinanceReport(financeRes);
       setOpenInquiriesCount(
         Array.isArray(msgsRes) ? msgsRes.filter((m) => (m.status || 'New') === 'New').length : 0
       );
@@ -321,6 +327,103 @@ const AdminDashboard = () => {
         </div>
       </div>
 
+      {/* Profit & Loss Snapshot */}
+      {financeReport?.summary && (() => {
+        const s = financeReport.summary;
+        const isProfit = s.status === 'Profit';
+        const isLoss = s.status === 'Loss';
+        return (
+          <section className="p-6 sm:p-8 rounded-[28px] border border-base-300/40 bg-base-200/50 shadow-lg space-y-5 glass-card">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`p-2.5 rounded-xl ${
+                    isProfit
+                      ? 'bg-emerald-500/15 text-emerald-400'
+                      : isLoss
+                      ? 'bg-error/15 text-error'
+                      : 'bg-amber-500/15 text-amber-400'
+                  }`}
+                >
+                  {isProfit ? <TrendingUp className="h-5 w-5" /> : isLoss ? <TrendingDown className="h-5 w-5" /> : <Wallet className="h-5 w-5" />}
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-bold text-base-content font-heading">Business Profit &amp; Loss</h2>
+                    <span
+                      className={`badge border-none font-extrabold text-[11px] px-2.5 py-1 ${
+                        isProfit
+                          ? 'bg-emerald-500/20 text-emerald-400'
+                          : isLoss
+                          ? 'bg-error/20 text-error'
+                          : 'bg-amber-500/20 text-amber-400'
+                      }`}
+                    >
+                      {s.status.toUpperCase()}
+                    </span>
+                  </div>
+                  <p className="text-xs text-base-content/65">
+                    Realized profit after product costs (COGS) and recorded nursery expenses (excluding GST).
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                to="/admin/finance"
+                className="btn btn-primary btn-sm rounded-xl font-semibold flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                Manage Costs &amp; P&amp;L <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <div className="p-4 rounded-2xl bg-base-100/80 border border-base-300/30 space-y-1">
+                <span className="text-xs font-semibold text-base-content/60">Net Sales (Excl. GST)</span>
+                <p className="text-2xl font-extrabold font-heading text-base-content">
+                  ₹{Number(s.netRevenueExclTax || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-base-100/80 border border-base-300/30 space-y-1">
+                <span className="text-xs font-semibold text-base-content/60">Product Cost (COGS)</span>
+                <p className="text-2xl font-extrabold font-heading text-amber-400">
+                  ₹{Number(s.productCostCOGS || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-base-100/80 border border-base-300/30 space-y-1">
+                <span className="text-xs font-semibold text-base-content/60">Operating Costs</span>
+                <p className="text-2xl font-extrabold font-heading text-rose-400">
+                  ₹{Number(s.operatingExpenses || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div
+                className={`p-4 rounded-2xl border space-y-1 ${
+                  isProfit
+                    ? 'bg-emerald-500/10 border-emerald-500/30'
+                    : isLoss
+                    ? 'bg-error/10 border-error/30'
+                    : 'bg-amber-500/10 border-amber-500/30'
+                }`}
+              >
+                <span className="text-xs font-semibold text-base-content/70">
+                  Net {isLoss ? 'Loss' : 'Profit'} ({Number(s.netMarginPercent || 0).toFixed(1)}%)
+                </span>
+                <p
+                  className={`text-2xl font-extrabold font-heading ${
+                    isProfit ? 'text-emerald-400' : isLoss ? 'text-error' : 'text-amber-400'
+                  }`}
+                >
+                  {s.netProfit > 0 ? '+' : s.netProfit < 0 ? '-' : ''}₹
+                  {Math.abs(Number(s.netProfit || 0)).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Stock Replenishment Reminders Section */}
       <section className="p-6 sm:p-8 rounded-[28px] border border-amber-500/25 bg-base-200/50 shadow-lg space-y-5 glass-card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -405,11 +508,11 @@ const AdminDashboard = () => {
       {/* Chart Section */}
       <div className="p-6 sm:p-8 rounded-[28px] border border-base-300/40 bg-base-200/50 shadow-lg">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-base-content font-heading">Revenue Overview</h2>
+          <h2 className="text-xl font-bold text-base-content font-heading">Revenue, Costs &amp; Profit Overview</h2>
           <span className="badge badge-primary border-none font-bold text-xs px-3 py-2.5">Live Data</span>
         </div>
         <div className="h-80 sm:h-96 w-full p-4 rounded-2xl bg-base-100 border border-base-300/30 overflow-hidden shadow-inner">
-          <SalesChart orders={orders} />
+          <SalesChart orders={orders} monthlyTrend={financeReport?.monthlyTrend} />
         </div>
       </div>
     </div>

@@ -33,6 +33,7 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const ProfitAndCosts = lazy(() => import('./pages/admin/ProfitAndCosts'));
 const ManagePlants = lazy(() => import('./pages/admin/ManagePlants'));
 const ManageUsers = lazy(() => import('./pages/admin/ManageUsers'));
 const ManageOrders = lazy(() => import('./pages/admin/ManageOrders'));
@@ -78,6 +79,7 @@ const AppContent = () => {
       '/payment': 'Payment — GreenThumb Nursery',
       '/settings': 'Account Settings — GreenThumb Nursery',
       '/admin/dashboard': 'Admin Dashboard — GreenThumb Control',
+      '/admin/finance': 'Profit & Costs — GreenThumb Control',
       '/admin/plants': 'Manage Plants — GreenThumb Control',
       '/admin/users': 'Manage Users — GreenThumb Control',
       '/admin/orders': 'Manage Orders — GreenThumb Control',
@@ -135,6 +137,7 @@ const AppContent = () => {
               <Route element={<AdminLayout />}>
                 <Route index element={<Navigate to="dashboard" replace />} />
                 <Route path="dashboard" element={<AdminDashboard />} />
+                <Route path="finance" element={<ProfitAndCosts />} />
                 <Route path="plants" element={<ManagePlants />} />
                 <Route path="users" element={<ManageUsers />} />
                 <Route path="orders" element={<ManageOrders />} />

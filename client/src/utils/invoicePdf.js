@@ -150,7 +150,7 @@ export const buildInvoicePdfBytes = (order) => {
   setFillRgb(0.831, 0.686, 0.216);
   addText(82, 787, 8.5, 'F2', 'BOTANICAL BOUTIQUE  |  TAX INVOICE');
   setFillRgb(0.84, 0.91, 0.87);
-  addText(42, 767, 8.5, 'F1', '42 Botanical Enclave, Indiranagar, Bengaluru, KA 560038, India');
+  addText(42, 767, 8.5, 'F1', '123, ABC Street, Green City, XYZ State, 123456, India');
   addText(42, 754, 8.5, 'F1', 'support@greenthumb.com  |  (+91) 74651 46654');
 
   // Right-aligned Invoice Meta Box (vertically centered in 728..842: 746..824 => 18pt top & bottom)
@@ -210,8 +210,8 @@ export const buildInvoicePdfBytes = (order) => {
   setFillRgb(0.12, 0.18, 0.15);
   addText(319, 623, 10, 'F2', 'GreenThumb Greenhouse HQ');
   setFillRgb(0.32, 0.38, 0.35);
-  addText(319, 608, 8.5, 'F1', '42 Botanical Enclave, Indiranagar');
-  addText(319, 593, 8.5, 'F1', 'Bengaluru, Karnataka 560038, India');
+  addText(319, 608, 8.5, 'F1', '123, ABC Street, Green City,');
+  addText(319, 593, 8.5, 'F1', 'XYZ State, 123456, India');
   addText(319, 578, 8.5, 'F1', '30-Day Live Arrival Guarantee Covered');
 
   // Items Table Header (y-8 .. y+18, height 26 — text baseline centered at y + 2)

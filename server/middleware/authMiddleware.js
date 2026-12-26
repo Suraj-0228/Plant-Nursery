@@ -27,6 +27,24 @@ const protect = async (req, res, next) => {
   }
 };
 
+const optionalProtect = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return next();
+    }
+    const token = authHeader.slice(7).trim();
+    const decoded = verifyToken(token);
+    const user = await User.findById(decoded.id).select('-password');
+    if (user && !user.isBlocked) {
+      req.user = user;
+    }
+  } catch {
+    // Public routes proceed unauthenticated when token is absent or invalid
+  }
+  next();
+};
+
 const admin = (req, res, next) => {
   if (req.user && req.user.isAdmin) {
     return next();
@@ -39,4 +57,4 @@ const isSelfOrAdmin = (req, targetUserId) => {
   return Boolean(req.user.isAdmin) || req.user._id.toString() === String(targetUserId);
 };
 
-module.exports = { protect, admin, isSelfOrAdmin };
+module.exports = { protect, optionalProtect, admin, isSelfOrAdmin };

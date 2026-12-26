@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2, Plus, Minus, ShoppingBag, CreditCard, ArrowLeft, CheckCircle2, Tag, X } from 'lucide-react';
-import { useAuth, useCart, useModal } from '../context/contexts';
+import { Trash2, Plus, Minus, ShoppingBag, CreditCard, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { useCart } from '../context/contexts';
 import { apiFetch, PLANT_FALLBACK_IMAGE } from '../utils/api';
+import PromoCodeBox from '../components/PromoCodeBox';
 
 const Cart = () => {
-  const { user } = useAuth();
   const {
     cartItems,
     appliedCoupon,
@@ -13,13 +13,8 @@ const Cart = () => {
     clearCart,
     updateQuantity,
     syncCartWithServer,
-    applyCoupon,
-    removeCoupon,
   } = useCart();
-  const { showToast } = useModal();
   const [taxRatePercent, setTaxRatePercent] = useState(5);
-  const [couponInput, setCouponInput] = useState('');
-  const [couponLoading, setCouponLoading] = useState(false);
 
   useEffect(() => {
     syncCartWithServer();
@@ -50,37 +45,6 @@ const Cart = () => {
   const taxAmount = taxableSubtotal * taxRate;
   const shippingCost = 0;
   const grandTotal = taxableSubtotal + taxAmount + shippingCost;
-
-  const handleApplyCoupon = async (e) => {
-    e.preventDefault();
-    if (!user) {
-      showToast({
-        title: 'Sign In Required',
-        message: 'Please sign in to apply promo codes.',
-        type: 'error',
-      });
-      return;
-    }
-    if (!couponInput.trim()) return;
-    try {
-      setCouponLoading(true);
-      const res = await applyCoupon(couponInput.trim(), cartTotal);
-      setCouponInput('');
-      showToast({
-        title: 'Promo Applied!',
-        message: `${res.code} (${res.discountPercent}% off) saved ₹${res.discountAmount.toFixed(2)}.`,
-        type: 'success',
-      });
-    } catch (err) {
-      showToast({
-        title: 'Invalid Promo Code',
-        message: err.message || 'Could not apply promo code.',
-        type: 'error',
-      });
-    } finally {
-      setCouponLoading(false);
-    }
-  };
 
   return (
     <div className="bg-base-100 min-h-screen py-16 px-4 sm:px-6 lg:px-8 transition-colors duration-300 relative overflow-hidden">
@@ -226,51 +190,8 @@ const Cart = () => {
             <div className="lg:col-span-4 p-6 rounded-[24px] border border-base-300/40 glass-card space-y-6 lg:sticky lg:top-24">
               <h2 className="text-xl font-bold text-base-content font-heading tracking-wide">Order Summary</h2>
 
-              {/* Promo Code Input */}
-              <div className="space-y-2">
-                {appliedCoupon ? (
-                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2">
-                      <Tag className="h-4 w-4 text-emerald-500 shrink-0" />
-                      <div>
-                        <p className="font-bold text-emerald-500">
-                          {appliedCoupon.code} ({appliedCoupon.discountPercent}% OFF)
-                        </p>
-                        {!couponValidForSubtotal && (
-                          <p className="text-amber-500">
-                            Add ₹{(appliedCoupon.minOrderAmount - cartTotal).toFixed(2)} more to activate
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={removeCoupon}
-                      className="btn btn-ghost btn-circle btn-xs text-base-content/60 hover:text-error"
-                      aria-label="Remove promo code"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleApplyCoupon} className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Promo code (e.g. GREEN10)"
-                      className="input input-bordered input-sm h-10 flex-1 rounded-xl glass-input text-xs uppercase"
-                      value={couponInput}
-                      onChange={(e) => setCouponInput(e.target.value)}
-                    />
-                    <button
-                      type="submit"
-                      disabled={couponLoading || !couponInput.trim()}
-                      className="btn btn-outline border-primary text-primary hover:bg-primary hover:text-white btn-sm h-10 rounded-xl px-4 text-xs font-bold"
-                    >
-                      {couponLoading ? '...' : 'Apply'}
-                    </button>
-                  </form>
-                )}
-              </div>
+              {/* Promo Code Input & Details */}
+              <PromoCodeBox cartTotal={cartTotal} />
 
               <div className="space-y-3.5 text-sm text-base-content/85">
                 <div className="flex justify-between">
@@ -279,7 +200,7 @@ const Cart = () => {
                 </div>
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-emerald-500 font-semibold">
-                    <span>Promo ({appliedCoupon.code})</span>
+                    <span>({appliedCoupon.code} • {appliedCoupon.discountPercent}% OFF)</span>
                     <span>-₹{discountAmount.toFixed(2)}</span>
                   </div>
                 )}

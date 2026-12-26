@@ -206,17 +206,41 @@ const ManageOrders = () => {
   const statuses = ['All', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
   const totalPages = Math.ceil(filteredOrders.length / ordersPerPage);
 
-  // Helper to compute historical invoice lines cleanly
+  // Helper to compute historical invoice lines & admin profit breakdown cleanly
   const getInvoiceBreakdown = (order) => {
     const fallbackSubtotal = order.items.reduce(
       (acc, item) => acc + ((item.price ?? item.plant?.price ?? 0) * item.quantity),
       0
     );
     const subtotal = order.subtotal > 0 ? order.subtotal : fallbackSubtotal;
+    const discountAmount = order.discountAmount || 0;
     const taxRate = order.taxRate ?? 5;
-    const taxAmount = order.taxAmount > 0 ? order.taxAmount : (subtotal * taxRate) / 100;
+    const taxableSubtotal = Math.max(0, subtotal - discountAmount);
+    const taxAmount = order.taxAmount > 0 ? order.taxAmount : (taxableSubtotal * taxRate) / 100;
     const codFee = order.codFee || 0;
-    return { subtotal, taxRate, taxAmount, codFee };
+
+    const cogs = order.items.reduce((acc, item) => {
+      const unitCost =
+        item.costPrice !== undefined && item.costPrice !== null && Number(item.costPrice) > 0
+          ? Number(item.costPrice)
+          : Number(item.plant?.costPrice || 0);
+      return acc + unitCost * item.quantity;
+    }, 0);
+    const netRevenueExclTax = taxableSubtotal + codFee;
+    const grossProfit = netRevenueExclTax - cogs;
+    const marginPercent = netRevenueExclTax > 0 ? (grossProfit / netRevenueExclTax) * 100 : 0;
+
+    return {
+      subtotal,
+      discountAmount,
+      taxRate,
+      taxAmount,
+      codFee,
+      cogs,
+      netRevenueExclTax,
+      grossProfit,
+      marginPercent,
+    };
   };
 
   return (
@@ -371,7 +395,17 @@ const ManageOrders = () => {
 
       {/* Details Modal */}
       {isModalOpen && selectedOrder && (() => {
-        const { subtotal, taxRate, taxAmount, codFee } = getInvoiceBreakdown(selectedOrder);
+        const {
+          subtotal,
+          discountAmount,
+          taxRate,
+          taxAmount,
+          codFee,
+          cogs,
+          netRevenueExclTax,
+          grossProfit,
+          marginPercent,
+        } = getInvoiceBreakdown(selectedOrder);
         return (
           <div className="modal modal-open bg-black/60 backdrop-blur-md flex items-center justify-center z-50 p-4 transition-all duration-300">
             <div className="p-6 sm:p-8 rounded-[32px] border border-base-300/40 bg-base-100 max-w-2xl w-full shadow-2xl relative glass-card animate-fade-in-up space-y-6 max-h-[90vh] overflow-y-auto">
@@ -478,6 +512,12 @@ const ManageOrders = () => {
                   <span>Subtotal</span>
                   <span className="font-semibold">₹{subtotal.toFixed(2)}</span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Promo Discount {selectedOrder.couponCode ? `(${selectedOrder.couponCode})` : ''}</span>
+                    <span className="font-semibold">-₹{discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span>GST ({taxRate}%)</span>
                   <span className="font-semibold">₹{taxAmount.toFixed(2)}</span>
@@ -500,6 +540,37 @@ const ManageOrders = () => {
                 <span className="font-bold text-lg text-base-content">Grand Total</span>
                 <span className="font-extrabold text-2xl text-primary">₹{selectedOrder.totalAmount.toFixed(2)}</span>
               </div>
+
+              {selectedOrder.orderStatus !== 'Cancelled' && (
+                <div className="p-4 rounded-2xl bg-base-200/80 border border-base-300/40 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold uppercase tracking-wider text-base-content/60">
+                      Admin Profit Summary (Excl. GST)
+                    </span>
+                    <span
+                      className={`badge border-none font-bold text-[11px] ${
+                        grossProfit >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-error/15 text-error'
+                      }`}
+                    >
+                      {grossProfit >= 0 ? 'Profitable' : 'Loss'} ({marginPercent.toFixed(1)}%)
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-base-content/80">
+                    <span>Net Revenue (after discount + COD)</span>
+                    <span className="font-semibold">₹{netRevenueExclTax.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-base-content/80">
+                    <span>Product Cost (COGS)</span>
+                    <span className="font-semibold">-₹{cogs.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-base-300/40">
+                    <span>Order Gross {grossProfit >= 0 ? 'Profit' : 'Loss'}</span>
+                    <span className={grossProfit >= 0 ? 'text-emerald-400' : 'text-error'}>
+                      {grossProfit >= 0 ? '+' : '-'}₹{Math.abs(grossProfit).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <div className="pt-4 flex justify-end gap-3">
                 {selectedOrder.orderStatus === 'Delivered' && (

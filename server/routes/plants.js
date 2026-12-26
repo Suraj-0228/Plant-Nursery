@@ -9,11 +9,11 @@ const {
   deletePlant,
   addPlantReview,
 } = require('../controllers/plantController');
-const { protect, admin } = require('../middleware/authMiddleware');
+const { protect, optionalProtect, admin } = require('../middleware/authMiddleware');
 
-router.get('/', getPlants);
-router.get('/category/:category', getPlantsByCategory);
-router.get('/:id', getPlantById);
+router.get('/', optionalProtect, getPlants);
+router.get('/category/:category', optionalProtect, getPlantsByCategory);
+router.get('/:id', optionalProtect, getPlantById);
 router.post('/:id/reviews', protect, addPlantReview);
 router.post('/', protect, admin, createPlant);
 router.put('/:id', protect, admin, updatePlant);

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate, Link } from 'react-router-dom';
-import { LayoutDashboard, Sprout, Users, LogOut, ChevronLeft, ChevronRight, ShoppingCart, Leaf, Percent, Mail, Tag } from 'lucide-react';
+import { LayoutDashboard, Sprout, Users, LogOut, ChevronLeft, ChevronRight, ShoppingCart, Leaf, Percent, Mail, Tag, TrendingUp } from 'lucide-react';
 import { useAuth, useModal } from '../context/contexts';
 
 const AdminSidenav = ({ onNavigate, isMobile = false }) => {
@@ -25,6 +25,7 @@ const AdminSidenav = ({ onNavigate, isMobile = false }) => {
 
   const navItems = [
     { to: '/admin/dashboard', icon: <LayoutDashboard className="h-5 w-5" />, label: 'Dashboard' },
+    { to: '/admin/finance', icon: <TrendingUp className="h-5 w-5" />, label: 'Profit & Costs' },
     { to: '/admin/plants', icon: <Sprout className="h-5 w-5" />, label: 'Manage Plants' },
     { to: '/admin/orders', icon: <ShoppingCart className="h-5 w-5" />, label: 'Manage Orders' },
     { to: '/admin/users', icon: <Users className="h-5 w-5" />, label: 'Manage Users' },

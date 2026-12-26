@@ -194,6 +194,7 @@ export const CartProvider = ({ children }) => {
       code: res.code,
       discountPercent: res.discountPercent,
       minOrderAmount: res.minOrderAmount || 0,
+      expiresAt: res.expiresAt || null,
     });
     return res;
   }, []);

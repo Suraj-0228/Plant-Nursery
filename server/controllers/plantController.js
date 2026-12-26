@@ -1,10 +1,19 @@
 const Plant = require('../models/Plant');
 
+const serializePlant = (plant, includeCost) => {
+  const obj = plant && typeof plant.toObject === 'function' ? plant.toObject() : { ...plant };
+  if (!includeCost) {
+    delete obj.costPrice;
+  }
+  return obj;
+};
+
 // @desc    Fetch all plants (supports optional query filters & pagination)
 // @route   GET /api/plants
 // @access  Public
 const getPlants = async (req, res) => {
   try {
+    const includeCost = Boolean(req.user?.isAdmin);
     const query = {};
     if (req.query.category && req.query.category !== 'All') {
       query.category = req.query.category;
@@ -34,11 +43,11 @@ const getPlants = async (req, res) => {
         .limit(limit);
       res.setHeader('X-Total-Count', String(totalCount));
       res.setHeader('X-Total-Pages', String(Math.ceil(totalCount / limit)));
-      return res.json(plants);
+      return res.json(plants.map((p) => serializePlant(p, includeCost)));
     }
 
     const plants = await Plant.find(query).sort({ createdAt: -1 });
-    res.json(plants);
+    res.json(plants.map((p) => serializePlant(p, includeCost)));
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
   }
@@ -49,8 +58,9 @@ const getPlants = async (req, res) => {
 // @access  Public
 const getPlantsByCategory = async (req, res) => {
   try {
+    const includeCost = Boolean(req.user?.isAdmin);
     const plants = await Plant.find({ category: req.params.category });
-    res.json(plants);
+    res.json(plants.map((p) => serializePlant(p, includeCost)));
   } catch (error) {
     res.status(500).json({ message: 'Server error' });
   }
@@ -61,9 +71,10 @@ const getPlantsByCategory = async (req, res) => {
 // @access  Public
 const getPlantById = async (req, res) => {
   try {
+    const includeCost = Boolean(req.user?.isAdmin);
     const plant = await Plant.findById(req.params.id);
     if (plant) {
-      res.json(plant);
+      res.json(serializePlant(plant, includeCost));
     } else {
       res.status(404).json({ message: 'Plant not found' });
     }
@@ -76,11 +87,14 @@ const getPlantById = async (req, res) => {
 // @route   POST /api/plants
 // @access  Private/Admin
 const createPlant = async (req, res) => {
-  const { name, category, price, image, careDifficulty, description, stock, careInstructions } = req.body;
+  const { name, category, price, costPrice, image, careDifficulty, description, stock, careInstructions } = req.body;
 
   try {
     if (Number(price) <= 0) {
       return res.status(400).json({ message: 'Price must be greater than 0' });
+    }
+    if (costPrice !== undefined && costPrice !== '' && (!Number.isFinite(Number(costPrice)) || Number(costPrice) < 0)) {
+      return res.status(400).json({ message: 'Cost price cannot be negative' });
     }
     if (stock !== undefined && Number(stock) < 0) {
       return res.status(400).json({ message: 'Stock cannot be negative' });
@@ -90,6 +104,7 @@ const createPlant = async (req, res) => {
       name,
       category,
       price: Number(price),
+      costPrice: costPrice !== undefined && costPrice !== '' ? Number(costPrice) : 0,
       image,
       careDifficulty,
       description,
@@ -108,7 +123,7 @@ const createPlant = async (req, res) => {
 // @route   PUT /api/plants/:id
 // @access  Private/Admin
 const updatePlant = async (req, res) => {
-  const { name, category, price, image, careDifficulty, description, stock, careInstructions } = req.body;
+  const { name, category, price, costPrice, image, careDifficulty, description, stock, careInstructions } = req.body;
 
   try {
     const plant = await Plant.findById(req.params.id);
@@ -120,6 +135,9 @@ const updatePlant = async (req, res) => {
     if (price !== undefined && Number(price) <= 0) {
       return res.status(400).json({ message: 'Price must be greater than 0' });
     }
+    if (costPrice !== undefined && costPrice !== '' && (!Number.isFinite(Number(costPrice)) || Number(costPrice) < 0)) {
+      return res.status(400).json({ message: 'Cost price cannot be negative' });
+    }
     if (stock !== undefined && Number(stock) < 0) {
       return res.status(400).json({ message: 'Stock cannot be negative' });
     }
@@ -127,6 +145,7 @@ const updatePlant = async (req, res) => {
     if (name !== undefined) plant.name = name;
     if (category !== undefined) plant.category = category;
     if (price !== undefined) plant.price = Number(price);
+    if (costPrice !== undefined && costPrice !== '') plant.costPrice = Number(costPrice);
     if (description !== undefined) plant.description = description;
     if (image !== undefined) plant.image = image;
     if (careDifficulty !== undefined) plant.careDifficulty = careDifficulty;

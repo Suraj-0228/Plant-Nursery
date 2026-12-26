@@ -4,8 +4,42 @@ import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Toolti
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-const SalesChart = ({ orders = [] }) => {
+const SalesChart = ({ orders = [], monthlyTrend = null }) => {
   const chartData = useMemo(() => {
+    if (Array.isArray(monthlyTrend) && monthlyTrend.length > 0) {
+      return {
+        labels: monthlyTrend.map((m) => m.label),
+        datasets: [
+          {
+            label: 'Net Revenue (Delivered ₹)',
+            data: monthlyTrend.map((m) => Number((m.netRevenue || 0).toFixed(2))),
+            backgroundColor: 'rgba(16, 185, 129, 0.75)',
+            borderColor: '#10b981',
+            borderWidth: 1,
+            borderRadius: 8,
+          },
+          {
+            label: 'Total Costs (COGS + Expenses ₹)',
+            data: monthlyTrend.map((m) => Number((m.totalCosts || 0).toFixed(2))),
+            backgroundColor: 'rgba(245, 158, 11, 0.78)',
+            borderColor: '#f59e0b',
+            borderWidth: 1,
+            borderRadius: 8,
+          },
+          {
+            label: 'Net Profit / Loss (₹)',
+            data: monthlyTrend.map((m) => Number((m.netProfit || 0).toFixed(2))),
+            backgroundColor: monthlyTrend.map((m) =>
+              m.netProfit >= 0 ? 'rgba(52, 211, 153, 0.9)' : 'rgba(244, 63, 94, 0.85)'
+            ),
+            borderColor: monthlyTrend.map((m) => (m.netProfit >= 0 ? '#34d399' : '#f43f5e')),
+            borderWidth: 1,
+            borderRadius: 8,
+          },
+        ],
+      };
+    }
+
     const now = new Date();
     const months = [];
     for (let i = 5; i >= 0; i--) {
@@ -55,7 +89,9 @@ const SalesChart = ({ orders = [] }) => {
         },
       ],
     };
-  }, [orders]);
+  }, [orders, monthlyTrend]);
+
+  const hasProfitSeries = Array.isArray(monthlyTrend) && monthlyTrend.length > 0;
 
   const options = {
     responsive: true,
@@ -70,7 +106,9 @@ const SalesChart = ({ orders = [] }) => {
       },
       title: {
         display: true,
-        text: '6-Month Revenue & Order Pipeline (INR)',
+        text: hasProfitSeries
+          ? '6-Month Revenue, Costs & Net Profit (INR)'
+          : '6-Month Revenue & Order Pipeline (INR)',
         color: '#f0f7f3',
         font: { family: "'Outfit', sans-serif", size: 14, weight: '700' },
       },

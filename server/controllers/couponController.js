@@ -1,5 +1,26 @@
 const Coupon = require('../models/Coupon');
 
+const parseExpiryEndOfDay = (raw) => {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  if (
+    (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) ||
+    (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0)
+  ) {
+    d.setUTCHours(23, 59, 59, 999);
+  }
+  return d;
+};
+
+const isCouponExpired = (coupon, now = new Date()) => {
+  if (!coupon?.expiresAt) return false;
+  const expiry = parseExpiryEndOfDay(coupon.expiresAt);
+  return Boolean(expiry && expiry < now);
+};
+
+exports.isCouponExpired = isCouponExpired;
+
 exports.validateCoupon = async (req, res) => {
   try {
     const { code, subtotal = 0 } = req.body;
@@ -10,11 +31,11 @@ exports.validateCoupon = async (req, res) => {
     const normalizedCode = String(code).trim().toUpperCase();
     const coupon = await Coupon.findOne({ code: normalizedCode });
 
-    if (!coupon || !coupon.isActive) {
+    if (!coupon || coupon.isActive === false) {
       return res.status(404).json({ message: `Promo code "${normalizedCode}" is invalid or inactive` });
     }
 
-    if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
+    if (isCouponExpired(coupon)) {
       return res.status(400).json({ message: `Promo code "${normalizedCode}" has expired` });
     }
 
@@ -31,10 +52,27 @@ exports.validateCoupon = async (req, res) => {
       code: coupon.code,
       discountPercent: coupon.discountPercent,
       minOrderAmount: coupon.minOrderAmount,
+      expiresAt: coupon.expiresAt || null,
       discountAmount,
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to validate promo code' });
+  }
+};
+
+exports.getActiveCoupons = async (req, res) => {
+  try {
+    const now = new Date();
+    const coupons = await Coupon.find({
+      isActive: { $ne: false },
+    })
+      .select('code discountPercent minOrderAmount expiresAt -_id')
+      .sort({ discountPercent: -1 });
+
+    const active = coupons.filter((c) => !isCouponExpired(c, now));
+    res.json(active);
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to load active coupons' });
   }
 };
 
@@ -74,7 +112,7 @@ exports.createCoupon = async (req, res) => {
       discountPercent: pct,
       minOrderAmount: Math.max(0, Number(minOrderAmount) || 0),
       isActive: Boolean(isActive),
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
+      expiresAt: expiresAt ? parseExpiryEndOfDay(expiresAt) : null,
     });
 
     res.status(201).json(coupon);
@@ -104,7 +142,7 @@ exports.updateCoupon = async (req, res) => {
       coupon.isActive = Boolean(req.body.isActive);
     }
     if (req.body.expiresAt !== undefined) {
-      coupon.expiresAt = req.body.expiresAt ? new Date(req.body.expiresAt) : null;
+      coupon.expiresAt = req.body.expiresAt ? parseExpiryEndOfDay(req.body.expiresAt) : null;
     }
 
     const updated = await coupon.save();

@@ -123,7 +123,7 @@ html[data-theme="premium-dark"] .glass-navbar {
 }
 
 .glass-input {
-  background: rgba(255, 255, 255, 0.03);
+  background-color: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(18, 76, 54, 0.15);
   transition: all 0.3s ease;
 }
@@ -133,7 +133,7 @@ html[data-theme="premium-dark"] .glass-input {
 }
 
 .glass-input:focus {
-  background: rgba(255, 255, 255, 0.07);
+  background-color: rgba(255, 255, 255, 0.07);
   border-color: var(--color-primary);
   box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
   outline: none;

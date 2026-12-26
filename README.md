@@ -2,7 +2,7 @@
 
 A full-stack **MERN** botanical e-commerce web application built with **React 19**, **Vite 7**, **Tailwind CSS 4**, **DaisyUI 5**, **Express 5**, and **MongoDB / Mongoose 8**.
 
-GreenThumb Nursery delivers a complete customer storefront (catalog search/filters, verified plant reviews & ratings, wishlist, server-synced cart, promo coupons, GST calculation, and downloadable PDF tax invoices) alongside a full admin operations dashboard (inventory & low-stock alerts, forward-only order fulfillment, promo coupon management, dynamic tax settings, support inbox, and newsletter subscriber export).
+GreenThumb Nursery delivers a complete customer storefront (catalog search/filters, verified plant reviews & ratings, wishlist, server-synced cart, promo coupons, GST calculation, and downloadable PDF tax invoices) alongside a full admin operations dashboard (inventory & low-stock alerts, product cost & operating expense tracking, Profit & Loss ledger, forward-only order fulfillment, promo coupon management, dynamic tax settings, support inbox, and newsletter subscriber export).
 
 ---
 
@@ -32,9 +32,10 @@ GreenThumb Nursery delivers a complete customer storefront (catalog search/filte
 - **Botanical Guides & Support**: Dedicated Care Guide, About, FAQ, Privacy Policy, Terms & Conditions, Contact Form, and Newsletter Subscription pages, plus Light/Dark theme persistence.
 
 ### Admin Dashboard
-- **Analytics & Alerts**: Sales trend chart (`Chart.js`), revenue/order metrics, low-stock inventory reminders, and open support inquiry notifications.
-- **Plant Inventory (`ManagePlants`)**: Create, edit, filter, and delete botanical products and stock counts.
-- **Order Fulfillment (`ManageOrders`)**: Enforce forward-only status progression (`Confirmed → Processing → Shipped → Delivered`), lock `Cancelled` and `Delivered` orders, and auto-mark `COD` orders `Paid` upon `Delivered`.
+- **Analytics & Alerts**: Live Business Profit & Loss KPIs (`Net Sales Excl. GST`, `COGS`, `Operating Costs`, `Net Profit/Loss` with `PROFIT` / `LOSS` status), 6-month Revenue vs Costs vs Net Profit trend chart (`Chart.js`), low-stock inventory reminders with quick restock, and open support inquiry notifications.
+- **Profit & Costs (`ProfitAndCosts`)**: Full P&L statement (`Gross Sales − Discounts + COD Fees − COGS − Operating Expenses`, excluding pass-through GST), date-range & order-scope filters (`Delivered` vs `All Active Orders`), CRUD ledger for categorized operating costs (`Expense`), product-wise profitability breakdown, and catalog cost alerts.
+- **Plant Inventory (`ManagePlants`)**: Create, edit, filter, and delete botanical products, manage stock counts, configure per-unit `Cost Price` alongside `Selling Price`, and view live unit profit & margin % previews.
+- **Order Fulfillment (`ManageOrders`)**: Enforce forward-only status progression (`Confirmed → Processing → Shipped → Delivered`), lock `Cancelled` and `Delivered` orders, auto-mark `COD` orders `Paid` upon `Delivered`, and inspect internal per-order gross profit (hidden from customer accounts and customer PDF invoices).
 - **Promo Coupons (`ManageCoupons`)**: Create promo codes, configure discount percentages and minimum order amounts, toggle active/paused status, track usage counts, and delete coupons.
 - **Support Inbox & Subscribers (`ManageSupport`)**: Filter inquiries (`All`, `New`, `Resolved`), resolve/reopen messages, search newsletter subscribers, and export subscriber lists as CSV.
 - **Users & Tax Configuration (`ManageUsers`, `ManageTax`)**: Manage registered accounts and update global GST percentage settings.
@@ -82,6 +83,7 @@ Plant-Nursery/
 │       │   ├── InvoiceModal.jsx
 │       │   ├── Navbar.jsx
 │       │   ├── PrivateRoute.jsx
+│       │   ├── PromoCodeBox.jsx
 │       │   ├── SalesChart.jsx
 │       │   └── ScrollToTop.jsx
 │       ├── context/
@@ -118,7 +120,8 @@ Plant-Nursery/
 │       │       ├── ManagePlants.jsx
 │       │       ├── ManageSupport.jsx
 │       │       ├── ManageTax.jsx
-│       │       └── ManageUsers.jsx
+│       │       ├── ManageUsers.jsx
+│       │       └── ProfitAndCosts.jsx
 │       └── utils/
 │           ├── api.js
 │           └── invoicePdf.js
@@ -130,6 +133,7 @@ Plant-Nursery/
     ├── controllers/
     │   ├── authController.js
     │   ├── couponController.js
+    │   ├── financeController.js
     │   ├── orderController.js
     │   ├── plantController.js
     │   ├── supportController.js
@@ -142,6 +146,7 @@ Plant-Nursery/
     ├── models/
     │   ├── ContactMessage.js
     │   ├── Coupon.js
+    │   ├── Expense.js
     │   ├── Order.js
     │   ├── Plant.js
     │   ├── Subscriber.js
@@ -151,6 +156,7 @@ Plant-Nursery/
     ├── routes/
     │   ├── auth.js
     │   ├── coupons.js
+    │   ├── finance.js
     │   ├── orders.js
     │   ├── plants.js
     │   ├── support.js
@@ -160,6 +166,7 @@ Plant-Nursery/
     ├── tests/
     │   └── api.test.js
     └── utils/
+        ├── profitCalculator.js
         └── token.js
 ```
 
@@ -279,26 +286,36 @@ All protected routes require `Authorization: Bearer <token>`. Admin routes addit
 ### Plants (`/api/plants`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/plants` | Public | List plants (supports `category`, `difficulty`, `inStock`, `search`, `page`, `limit`) |
-| `GET` | `/api/plants/category/:category` | Public | List plants in a category |
-| `GET` | `/api/plants/:id` | Public | Get single plant details and reviews |
+| `GET` | `/api/plants` | Public | List plants (supports `category`, `difficulty`, `inStock`, `search`, `page`, `limit`; includes `costPrice` only for authenticated admins) |
+| `GET` | `/api/plants/category/:category` | Public | List plants in a category (`costPrice` hidden from non-admins) |
+| `GET` | `/api/plants/:id` | Public | Get single plant details and reviews (`costPrice` hidden from non-admins) |
 | `POST` | `/api/plants/:id/reviews` | Private | Submit or update a plant rating & review |
-| `POST` | `/api/plants` | Admin | Add a new plant |
-| `PUT` | `/api/plants/:id` | Admin | Update plant details or stock |
+| `POST` | `/api/plants` | Admin | Add a new plant (with selling `price`, `costPrice`, and `stock`) |
+| `PUT` | `/api/plants/:id` | Admin | Update plant details, `costPrice`, or `stock` |
 | `DELETE` | `/api/plants/:id` | Admin | Remove a plant |
 
 ### Orders (`/api/orders`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/orders` | Private | Create order (atomic stock check, promo coupon, dynamic GST, COD handling fee) |
+| `POST` | `/api/orders` | Private | Create order (atomic stock check, `costPrice` item snapshot, promo coupon, dynamic GST, COD handling fee) |
 | `GET` | `/api/orders` | Admin | List all orders (supports `page`, `limit`) |
 | `GET` | `/api/orders/:userId` | Private | List orders for a specific user |
 | `PUT` | `/api/orders/:id/cancel` | Private | Cancel order, restore stock, and mark Prepaid orders `Refunded` |
 | `PUT` | `/api/orders/:id/status` | Admin | Advance order status (`Confirmed → Processing → Shipped → Delivered`) |
 
+### Finance, Expenses & Profit/Loss (`/api/finance`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/finance/summary` | Admin | Calculate P&L summary, monthly trends, product profitability, expense breakdown, and catalog cost alerts (supports `scope`, `startDate`, `endDate`) |
+| `GET` | `/api/finance/expenses` | Admin | List recorded operating expenses (supports `category`, `startDate`, `endDate`) |
+| `POST` | `/api/finance/expenses` | Admin | Record a new operating expense |
+| `PUT` | `/api/finance/expenses/:id` | Admin | Update an existing operating expense |
+| `DELETE` | `/api/finance/expenses/:id` | Admin | Delete an operating expense |
+
 ### Coupons (`/api/coupons`)
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/api/coupons/active` | Public | List active, non-expired promo codes for checkout/bag |
 | `POST` | `/api/coupons/validate` | Private | Validate promo code against cart subtotal |
 | `GET` | `/api/coupons` | Admin | List all promo coupons |
 | `POST` | `/api/coupons` | Admin | Create a new promo coupon |
@@ -325,11 +342,23 @@ All protected routes require `Authorization: Bearer <token>`. Admin routes addit
 
 ## Future Enhancements
 
-The following capabilities are planned for future production releases:
+The following e-commerce capabilities are planned for future releases:
 
 1. **Real-Time Payment Gateway Integration**
-   - Integrate **Razorpay** or **Stripe** checkout sessions with cryptographic signature and webhook verification for real online card/UPI settlements and automated refund workflows.
-2. **Self-Service Password Reset Flow**
-   - Add email-based password recovery using expiring verification tokens or OTP delivery via SMTP/transactional email providers (e.g., Nodemailer / Resend).
-3. **Direct Image Upload Pipeline**
-   - Support drag-and-drop botanical photo uploads in the Admin Panel via **Multer** backed by cloud object storage (**Cloudinary** or **AWS S3**) instead of manual image URL entry.
+   - Integrate **Razorpay** or **Stripe** checkout sessions with cryptographic signature/webhook verification for real online card/UPI settlements, failed-payment recovery, and automated refunds.
+2. **Self-Service Password Reset & Email Verification**
+   - Add email-based password recovery using expiring reset tokens or OTP verification via SMTP/transactional email providers (e.g., Nodemailer / Resend).
+3. **Transactional Emails & Marketing Notifications**
+   - Send automated email notifications for account registration, order confirmation, shipping/delivery status updates, and newsletter campaigns to subscribed customers.
+4. **Returns, Replacements & Damaged-Plant Claims**
+   - Allow customers to submit post-delivery return/replacement requests (e.g., damaged plant on arrival with photo proof) with admin approval/refund workflows that automatically log losses under `Plant Loss & Wastage` in P&L.
+5. **Dynamic Shipping Rules, Pincode Serviceability & Courier Tracking**
+   - Support free-shipping order thresholds, zone/pincode serviceability checks for live plants, and courier tracking IDs/links on shipped orders.
+6. **Product Variants & Direct Multi-Image Upload Pipeline**
+   - Add size/pot variants (e.g., Sapling, Medium, Ceramic Pot) with per-variant price, `costPrice`, and stock, plus drag-and-drop multi-image gallery uploads via **Multer** + **Cloudinary** or **AWS S3**.
+7. **Guest Cart Persistence & Multiple Saved Addresses**
+   - Allow guests to add items to the shopping bag before signing in (merging on login) and let customers save multiple delivery addresses (Home, Office, Gift).
+8. **Verified-Purchase Reviews, Review Moderation & Restock Alerts**
+   - Restrict or badge reviews for verified buyers, add admin review moderation, add "Notify Me" back-in-stock alerts for sold-out plants, and expand catalog filters (price range slider and sort by rating).
+9. **Accounting CSV/Excel Exports & Supplier Restock History**
+   - Export monthly Orders, GST collected, Operating Expenses, and P&L statements to CSV/Excel for tax filing, and log supplier purchase batches/invoices during stock replenishment.
